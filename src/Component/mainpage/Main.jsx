@@ -1,5 +1,5 @@
 import {} from '@mui/material';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 
 import main1 from '@/assets/komarov-egor-yp20k9i_mZ4-unsplash.jpg';
 import main2 from '@/assets/michele-blackwell-rAyCBQTH7ws-unsplash.jpg';
@@ -18,6 +18,21 @@ const Main = () => {
   const redirection = useNavigate();
 
   const [open, setOpen] = useState(true);
+
+  // 섹션 이동은 transform으로 처리되고 body는 overflow: hidden이므로,
+  // 문서 자체가 스크롤되면(스크롤 복원, 포커스 이동, 이전 페이지의 스크롤 위치)
+  // 헤더가 화면 밖으로 밀린 채 되돌릴 수 없다. 항상 맨 위로 고정한다.
+  useEffect(() => {
+    const keepAtTop = () => {
+      if (window.scrollY !== 0) {
+        window.scrollTo(0, 0);
+      }
+    };
+
+    keepAtTop();
+    window.addEventListener('scroll', keepAtTop);
+    return () => window.removeEventListener('scroll', keepAtTop);
+  }, []);
 
   const closeHandler = () => {
     setOpen(false);
