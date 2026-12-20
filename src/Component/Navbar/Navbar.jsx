@@ -72,20 +72,20 @@ export const Navbar = () => {
 
   // 프리미엄 로고
   const PremiumView = () => {
-    if (!isLoggedIn || userRole === 'COMMON') {
-      return (
-        <div className="app__navbar-logo">
-          <Link to="/">HONBAM</Link>
-        </div>
-      );
-    } else if (userRole === 'PREMIUM') {
+    if (isLoggedIn && userRole === 'PREMIUM') {
       return (
         <Link to="/">
           <div className="HonBamGIF"></div>
         </Link>
       );
     }
-    return null;
+
+    // 비로그인, 일반 회원, 관리자 등 나머지는 모두 기본 로고
+    return (
+      <div className="app__navbar-logo">
+        <Link to="/">HONBAM</Link>
+      </div>
+    );
   };
 
   // 회원탈퇴
