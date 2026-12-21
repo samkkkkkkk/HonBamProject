@@ -75,6 +75,21 @@
   color: #f66;
 }
 
+/* 전송 실패 표시 */
+.meta.send-failed {
+  color: #d32f2f;
+}
+
+.meta.send-failed button {
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font-size: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 /* 이미지 및 비디오 공통 컨테이너 */
 .media-bubble {
   padding: 5px;
