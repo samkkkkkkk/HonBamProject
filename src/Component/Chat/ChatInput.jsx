@@ -99,6 +99,11 @@ const ChatInput = ({ onSend }) => {
   };
 
   const handleKeyDown = (e) => {
+    // 한글 IME 조합 중의 Enter는 글자 확정용이므로 전송하지 않음
+    // (keyCode 229: Safari는 조합 종료 후 keydown이 발생해 isComposing이 false)
+    if (e.nativeEvent.isComposing || e.keyCode === 229) {
+      return;
+    }
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       handleSend();
