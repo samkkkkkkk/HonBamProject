@@ -3,70 +3,88 @@ import { Client } from '@stomp/stompjs';
 import apiClient from './axiosConfig';
 
 let stompClient = null;
-const roomSubscriptions = new Map();
+const roomSubscriptions = new Map(); // roomUuid -> { subs, onEventReceived }
 const lastSummaryMap = new Map(); // 최근 unReadCount 캐시
 
 /**
  * WebSocket 초기화 (앱 전체에서 1회만 실행)
  * @param {string} userId - 로그인 사용자 ID
  * @param {function} onSummaryUpdate - 방 요약 정보 변경 콜백
+ * @param {function} onConnected - (재)연결 및 구독 복구 직후 콜백
  */
-export const initializeWebSocket = async (userId, onSummaryUpdate) => {
-  if (stompClient && stompClient.connected) {
-    console.log('[STOMP] WebSocket already connected.');
+export const initializeWebSocket = (userId, onSummaryUpdate, onConnected) => {
+  if (stompClient?.active) {
+    console.log('[STOMP] WebSocket already active.');
     return;
   }
 
-  try {
-    const res = await apiClient.post('/api/ws-ticket');
-    const ticket = res.data.ticket;
-    if (!ticket) {
-      throw new Error('WebSocket ticket 발급 실패');
-    }
+  const client = new Client({
+    // 재연결 시 닫힌 소켓을 재사용하지 않도록 매번 새로 생성
+    webSocketFactory: () => new SockJS('/ws-chat'),
+    reconnectDelay: 10000, // 안정성 향상
+    debug: (str) => console.log('[STOMP]', str),
+  });
+  stompClient = client;
 
-    const socket = new SockJS('/ws-chat');
-    const client = new Client({
-      webSocketFactory: () => socket,
-      reconnectDelay: 10000, // 안정성 향상
-      connectHeaders: { ticket },
-      debug: (str) => console.log('[STOMP]', str),
+  // 티켓은 1회용이므로 (재)연결할 때마다 새로 발급
+  client.beforeConnect = async () => {
+    try {
+      const res = await apiClient.post('/api/ws-ticket');
+      client.connectHeaders = { ticket: res.data.ticket };
+    } catch (error) {
+      // 여기서 throw하면 재연결이 중단되므로, 연결 실패 후 다음 주기에 재시도
+      console.error('[STOMP] WebSocket ticket 발급 실패:', error);
+      client.connectHeaders = {};
+    }
+  };
+
+  client.onConnect = () => {
+    console.log('[STOMP] WebSocket 연결 성공');
+    lastSummaryMap.clear(); // 끊긴 동안 값이 바뀌었을 수 있으므로 초기화
+
+    // 사용자별 summary 토픽 (1회만)
+    client.subscribe(`/topic/chat.summary.${userId}`, (msg) => {
+      const payload = JSON.parse(msg.body);
+      if (payload.type === 'ROOM_SUMMARY_UPDATE') {
+        const { roomUuid, unReadCount } = payload.body;
+
+        //  동일 값이면 무시 → 무한 루프 방지 핵심
+        const prevCount = lastSummaryMap.get(roomUuid);
+        if (prevCount === unReadCount) {
+          return;
+        }
+        lastSummaryMap.set(roomUuid, unReadCount);
+
+        console.log('[STOMP] ROOM_SUMMARY_UPDATE:', payload.body);
+        onSummaryUpdate?.(payload.body);
+      }
     });
 
-    client.onConnect = () => {
-      console.log('[STOMP] WebSocket 연결 성공');
-      stompClient = client;
+    // 재연결 시 보고 있던 채팅방 구독 복구
+    roomSubscriptions.forEach((entry, roomUuid) => {
+      entry.subs = openRoomSubscriptions(roomUuid, entry.onEventReceived);
+    });
 
-      // 사용자별 summary 토픽 (1회만)
-      client.subscribe(`/topic/chat.summary.${userId}`, (msg) => {
-        const payload = JSON.parse(msg.body);
-        if (payload.type === 'ROOM_SUMMARY_UPDATE') {
-          const { roomUuid, unReadCount } = payload.body;
+    onConnected?.();
+  };
 
-          //  동일 값이면 무시 → 무한 루프 방지 핵심
-          const prevCount = lastSummaryMap.get(roomUuid);
-          if (prevCount === unReadCount) {
-            return;
-          }
-          lastSummaryMap.set(roomUuid, unReadCount);
+  client.onStompError = (frame) => {
+    console.error('[STOMP ERROR]', frame);
+  };
 
-          console.log('[STOMP] ROOM_SUMMARY_UPDATE:', payload.body);
-          onSummaryUpdate?.(payload.body);
-        }
-      });
-    };
+  client.onDisconnect = () => {
+    console.log('[STOMP] 연결 종료');
+  };
 
-    client.onStompError = (frame) => {
-      console.error('[STOMP ERROR]', frame);
-    };
+  client.activate();
+};
 
-    client.onDisconnect = () => {
-      console.log('[STOMP] 연결 종료');
-    };
-
-    client.activate();
-  } catch (error) {
-    console.error('[STOMP] WebSocket 초기화 실패:', error);
-  }
+const openRoomSubscriptions = (roomUuid, onEventReceived) => {
+  const handler = (msg) => onEventReceived(JSON.parse(msg.body));
+  return [
+    stompClient.subscribe(`/topic/chat.room.${roomUuid}`, handler), // 메시지
+    stompClient.subscribe(`/topic/chat.room.${roomUuid}.read`, handler), // 읽음
+  ];
 };
 
 /**
@@ -75,42 +93,16 @@ export const initializeWebSocket = async (userId, onSummaryUpdate) => {
  * @param {function} onEventReceived - 메시지/읽음 이벤트 콜백
  */
 export const subscribeToRoom = (roomUuid, onEventReceived) => {
-  if (!stompClient || !stompClient.connected) {
-    console.warn('[STOMP] 구독 실패 - 클라이언트 연결 안됨');
+  unsubscribeFromRoom(roomUuid); // 중복 구독 방지
+
+  const entry = { subs: [], onEventReceived };
+  roomSubscriptions.set(roomUuid, entry);
+
+  if (!stompClient?.connected) {
+    console.warn('[STOMP] 연결 전 - 연결되면 구독합니다.');
     return;
   }
-
-  // 이미 구독 중이면 중복 방지
-  if (roomSubscriptions.has(roomUuid)) {
-    const subs = roomSubscriptions.get(roomUuid);
-    if (subs.every((s) => s?.active)) {
-      console.warn(`[STOMP] Already subscribed to room ${roomUuid}`);
-      return;
-    } else {
-      console.warn('[STOMP] Inactive subscription detected, re-subscribing');
-      roomSubscriptions.delete(roomUuid);
-    }
-  }
-
-  // 메시지 구독
-  const msgSub = stompClient.subscribe(
-    `/topic/chat.room.${roomUuid}`,
-    (msg) => {
-      const event = JSON.parse(msg.body);
-      onEventReceived(event);
-    }
-  );
-
-  // 읽음 이벤트 구독
-  const readSub = stompClient.subscribe(
-    `/topic/chat.room.${roomUuid}.read`,
-    (msg) => {
-      const event = JSON.parse(msg.body);
-      onEventReceived(event);
-    }
-  );
-
-  roomSubscriptions.set(roomUuid, [msgSub, readSub]);
+  entry.subs = openRoomSubscriptions(roomUuid, onEventReceived);
   console.log(`[STOMP] Subscribed to room ${roomUuid}`);
 };
 
@@ -123,27 +115,30 @@ export const unsubscribeFromRoom = (roomUuid) => {
     return;
   }
 
-  const subs = roomSubscriptions.get(roomUuid);
-  subs.forEach((s) => s.unsubscribe());
+  // 연결이 끊긴 상태면 서버 측 구독은 이미 사라졌으므로 목록에서만 제거
+  if (stompClient?.connected) {
+    roomSubscriptions.get(roomUuid).subs.forEach((s) => s.unsubscribe());
+  }
   roomSubscriptions.delete(roomUuid);
   console.log(`[STOMP] Unsubscribed from room ${roomUuid}`);
 };
 
 /**
  * 메시지 전송
- * @param {string} roomUuid - 대상 채팅방 UUID
- * @param {string} content - 메시지 내용
+ * @param {object} payload - { roomUuid, messageType, content, mediaIds }
+ * @returns {boolean} 소켓으로 내보냈는지 여부 (서버 저장 여부는 아님)
  */
 export const sendMessage = (payload) => {
   if (!stompClient || !stompClient.connected) {
     console.warn('[STOMP] 메시지 전송 실패 - 연결 안됨');
-    return;
+    return false;
   }
 
   stompClient.publish({
     destination: '/app/chat/send',
     body: JSON.stringify(payload),
   });
+  return true;
 };
 
 /**
