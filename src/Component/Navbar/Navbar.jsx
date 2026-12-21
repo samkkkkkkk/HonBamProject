@@ -154,13 +154,6 @@ export const Navbar = () => {
           <Link to="/feed">SNS</Link>
         </li>
         <li>
-          {isLoggedIn ? (
-            <Link to="/freeboard">문의</Link>
-          ) : (
-            <Link to="/login">문의</Link>
-          )}
-        </li>
-        <li>
           {isLoggedIn && (
             <a className="delete" onClick={deleteUser}>
               회원탈퇴

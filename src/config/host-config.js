@@ -14,7 +14,6 @@ export const AUTH = import.meta.env.VITE_AUTH || 'api/auth';
 export const USER = import.meta.env.VITE_USER || '/api/users';
 export const RECIPE = import.meta.env.VITE_RECIPE || '/api/recipe';
 export const POST = import.meta.env.VITE_POST || '/api/posts';
-export const FREEBOARD = import.meta.env.VITE_FREEBOARD || '/api/freeboard';
 export const CHAT = import.meta.env.VITE_CHAT || '/api/chat';
 export const UPLOAD = import.meta.env.VITE_UPLOAD || '/api/upload';
 export const TOSS_PAYMENTS =

@@ -8,10 +8,6 @@ import SearchPage from '@/Component/SearchPage/SearchPage';
 import Main from '@/Component/mainpage/Main';
 import { Navbar } from '@/Component/Navbar/Navbar';
 import Recipe from '@/Component/Recipe/Recipe';
-import InquiryCreate from '@/Component/Inquiry/create/InquiryCreate';
-import InquiryDetail from '@/Component/Inquiry/detail/InquiryDetail';
-import Inquiry from '@/Component/Inquiry/list/Inquiry';
-import InquiryModify from '@/Component/Inquiry/modify/InquiryModify';
 import { MapContainer } from '@/Component/SearchPlace/MapContainer';
 import SubscriptionItems from '@/Component/Payment/SubscriptionItem';
 import SubscriptionCheckout from '@/Component/Payment/SubscriptionCheckout';
@@ -99,16 +95,6 @@ function App() {
               <Route path="/oauth2/success" element={<OAuth2Success />} />
               <Route path="/oauth2/failure" element={<OAuth2Failure />} />
 
-              <Route path="/freeboard" element={<Inquiry />}></Route>
-              <Route path="/freeboard/:id" element={<InquiryDetail />}></Route>
-              <Route
-                path="/freeboard/create"
-                element={<InquiryCreate />}
-              ></Route>
-              <Route
-                path="/freeboard/modify/:id"
-                element={<InquiryModify />}
-              ></Route>
               <Route path="/" element={<Main />}></Route>
               <Route path="/search" element={<SearchPage />}></Route>
 
