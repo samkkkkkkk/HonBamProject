@@ -66,9 +66,10 @@ const Join = () => {
     let msg = '';
     let flag = false;
 
-    const res = await axios.get(
-      `${REQUEST_URI}/check?value=${value}&target=${target}`
-    );
+    // 닉네임에 쓸 수 있는 #이 URL에서 잘리지 않도록 params로 넘겨 인코딩한다
+    const res = await axios.get(`${REQUEST_URI}/check`, {
+      params: { value, target },
+    });
     if (res.data) {
       msg = `중복된 ${targetName}입니다.`;
     } else {
@@ -238,6 +239,7 @@ const Join = () => {
     const { uploadUrl, fileKey } = await uploadApi.getProfilePresigned({
       fileName: file.name,
       contentType: file.type,
+      fileSize: file.size,
     });
 
     await uploadApi.putToS3({ uploadUrl, file });

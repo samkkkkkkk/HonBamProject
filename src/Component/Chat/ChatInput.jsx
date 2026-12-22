@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import './ChatInput.css';
-import { uploadToS3 } from '@/util/s3Uploader';
+import { getUploadErrorMessage, uploadToS3 } from '@/util/s3Uploader';
 import apiClient from '@/config/axiosConfig';
 
 function detectMessageType(fileName) {
@@ -32,26 +32,32 @@ const ChatInput = ({ onSend }) => {
     const preview = URL.createObjectURL(file);
     setPreviewUrl(preview);
 
-    // S3 업로드만 수행
-    const [uploaded] = await uploadToS3(file, 'CHAT');
+    try {
+      // S3 업로드만 수행
+      const [uploaded] = await uploadToS3(file, 'CHAT');
 
-    // 2) /complete로 Media 확정 → mediaId 받기
-    const completeBody = [{ fileKey: uploaded.fileKey, purpose: 'CHAT' }];
-    const completeRes = await apiClient.post(
-      '/api/upload/complete',
-      completeBody
-    );
-    const [media] = completeRes.data;
+      // 2) /complete로 Media 확정 → mediaId 받기
+      const completeBody = [{ fileKey: uploaded.fileKey, purpose: 'CHAT' }];
+      const completeRes = await apiClient.post(
+        '/api/upload/complete',
+        completeBody
+      );
+      const [media] = completeRes.data;
 
-    setUploadedFileInfo({
-      mediaIds: [media.mediaId],
-      fileName: uploaded.fileName,
-      fileSize: uploaded.fileSize,
-      contentType: uploaded.contentType,
-    });
-
-    // 같은 파일 재선택할 수 있도록 초기화
-    e.target.value = '';
+      setUploadedFileInfo({
+        mediaIds: [media.mediaId],
+        fileName: uploaded.fileName,
+        fileSize: uploaded.fileSize,
+        contentType: uploaded.contentType,
+      });
+    } catch (err) {
+      console.error('파일 업로드 실패:', err);
+      setPreviewUrl(null);
+      alert(getUploadErrorMessage(err));
+    } finally {
+      // 같은 파일 재선택할 수 있도록 초기화
+      e.target.value = '';
+    }
   };
 
   // 전송 버튼 클릭 또는 Enter
@@ -99,6 +105,11 @@ const ChatInput = ({ onSend }) => {
   };
 
   const handleKeyDown = (e) => {
+    // 한글 IME 조합 중의 Enter는 글자 확정용이므로 전송하지 않음
+    // (keyCode 229: Safari는 조합 종료 후 keydown이 발생해 isComposing이 false)
+    if (e.nativeEvent.isComposing || e.keyCode === 229) {
+      return;
+    }
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       handleSend();

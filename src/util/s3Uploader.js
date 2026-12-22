@@ -1,9 +1,18 @@
 import apiClient from '@/config/axiosConfig';
+
+/** 서버가 알려준 거절 사유(크기 초과 등)가 있으면 그대로 보여준다. */
+export function getUploadErrorMessage(error) {
+  const data = error?.response?.data;
+  const reason = typeof data === 'string' ? data : data?.message;
+  return reason || '파일 업로드에 실패했습니다.';
+}
+
 export async function getPresignedUrls(files, mediaPurpose) {
   const body = files.map((f) => ({
     fileName: f.name,
     contentType: f.type,
     mediaPurpose,
+    fileSize: f.size,
   }));
 
   const presignRes = await apiClient.post('/api/upload/presigned', body);

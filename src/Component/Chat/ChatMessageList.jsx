@@ -11,6 +11,11 @@ import React, {
 import ChatMessage from './ChatMessage';
 import apiClient from '@/config/axiosConfig';
 import { CHAT } from '@/config/host-config';
+import {
+  getLastServerMessage,
+  isLocalMessage,
+  mergeServerMessages,
+} from '@/util/chatMessages';
 
 const debounce = (fn, delay = 300) => {
   let timer;
@@ -21,7 +26,14 @@ const debounce = (fn, delay = 300) => {
 };
 
 const ChatMessageList = ({ room, currentUserId }) => {
-  const { messages, setMessages, setCurrentRoom } = useChat();
+  const {
+    messages,
+    setMessages,
+    setCurrentRoom,
+    retryMessage,
+    discardMessage,
+  } = useChat();
+  const roomUuid = room?.roomUuid;
 
   const [cursorId, setCursorId] = useState(null);
   const [hasMore, setHasMore] = useState(true);
@@ -34,6 +46,7 @@ const ChatMessageList = ({ room, currentUserId }) => {
   const scrollTimeoutRef = useRef(null);
 
   const prevMessagesLength = useRef(messages.length);
+  const prevLastMessageId = useRef(null);
   const messagesRef = useRef(messages);
 
   const lastReadMessageIdRef = useRef(null);
@@ -136,8 +149,7 @@ const ChatMessageList = ({ room, currentUserId }) => {
           return;
         }
 
-        const currentMessages = messagesRef.current;
-        const lastMessage = currentMessages[currentMessages.length - 1];
+        const lastMessage = getLastServerMessage(messagesRef.current);
 
         if (
           lastMessage &&
@@ -152,11 +164,13 @@ const ChatMessageList = ({ room, currentUserId }) => {
 
   const isInitialLoad = useRef(false);
 
+  // 읽음 처리로 room 객체만 바뀔 때는 다시 불러오지 않도록 roomUuid에만 의존
   useEffect(() => {
-    if (!room) {
+    if (!roomUuid) {
       return;
     }
 
+    let cancelled = false;
     isInitialLoad.current = true;
     lastReadMessageIdRef.current = null;
     isMarkingReadRef.current = false;
@@ -166,16 +180,25 @@ const ChatMessageList = ({ room, currentUserId }) => {
     setCursorId(null);
 
     (async () => {
-      const res = await chatApi.getMessagesCursor(room.roomUuid, null, 30);
-      if (res.success) {
-        const sorted = [...res.data].reverse();
-        setMessages(sorted);
-        if (sorted.length > 0) {
-          setCursorId(sorted[0].id);
-        }
+      const res = await chatApi.getMessagesCursor(roomUuid, null, 30);
+      if (cancelled || !res.success || res.data.length === 0) {
+        return;
       }
+      const sorted = [...res.data].reverse();
+      const oldestId = sorted[0].id;
+      // 로딩 중 도착한 메시지와 미확인 메시지는 유지하고, 커서보다 오래된 것은 제거
+      setMessages((prev) =>
+        mergeServerMessages(prev, sorted, currentUserId).filter(
+          (m) => isLocalMessage(m) || Number(m.id) >= Number(oldestId)
+        )
+      );
+      setCursorId(oldestId);
     })();
-  }, [room, setMessages]);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [roomUuid, currentUserId, setMessages]);
 
   useLayoutEffect(() => {
     if (!isInitialLoad.current || messages.length === 0) {
@@ -205,12 +228,14 @@ const ChatMessageList = ({ room, currentUserId }) => {
     const before = container.scrollHeight;
 
     try {
-      const res = await chatApi.getMessagesCursor(room.roomUuid, cursorId, 30);
+      const res = await chatApi.getMessagesCursor(roomUuid, cursorId, 30);
       if (res.success && res.data.length > 0) {
         const newMsgs = [...res.data].reverse();
 
         setPendingScrollRestore(before);
-        setMessages((prev) => [...newMsgs, ...prev]);
+        setMessages((prev) =>
+          mergeServerMessages(prev, newMsgs, currentUserId)
+        );
 
         setCursorId(newMsgs[0].id);
       } else {
@@ -219,7 +244,7 @@ const ChatMessageList = ({ room, currentUserId }) => {
     } finally {
       setIsLoadingOlder(false);
     }
-  }, [cursorId, hasMore, isLoadingOlder, room, setMessages]);
+  }, [cursorId, hasMore, isLoadingOlder, roomUuid, currentUserId, setMessages]);
 
   useLayoutEffect(() => {
     if (!pendingScrollRestore) {
@@ -267,7 +292,10 @@ const ChatMessageList = ({ room, currentUserId }) => {
 
     if (appended) {
       const lastMessage = messages[messages.length - 1];
-      const mine = String(lastMessage.senderId) === String(currentUserId);
+      // 실패한 내 메시지가 맨 아래 남아 있을 때는 새로 보낸 것으로 보지 않음
+      const mine =
+        lastMessage.id !== prevLastMessageId.current &&
+        String(lastMessage.senderId) === String(currentUserId);
 
       const nearBottom =
         Math.abs(
@@ -282,6 +310,7 @@ const ChatMessageList = ({ room, currentUserId }) => {
     }
 
     prevMessagesLength.current = messages.length;
+    prevLastMessageId.current = messages[messages.length - 1].id;
   }, [messages, currentUserId, isUserScrolling]);
 
   return (
@@ -295,7 +324,12 @@ const ChatMessageList = ({ room, currentUserId }) => {
           data-sender-id={msg.senderId}
           className="chat-message-item"
         >
-          <ChatMessage message={msg} currentUserId={currentUserId} />
+          <ChatMessage
+            message={msg}
+            currentUserId={currentUserId}
+            onRetry={retryMessage}
+            onDiscard={discardMessage}
+          />
         </div>
       ))}
     </div>
