@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import './ChatInput.css';
-import { uploadToS3 } from '@/util/s3Uploader';
+import { getUploadErrorMessage, uploadToS3 } from '@/util/s3Uploader';
 import apiClient from '@/config/axiosConfig';
 
 function detectMessageType(fileName) {
@@ -32,26 +32,32 @@ const ChatInput = ({ onSend }) => {
     const preview = URL.createObjectURL(file);
     setPreviewUrl(preview);
 
-    // S3 업로드만 수행
-    const [uploaded] = await uploadToS3(file, 'CHAT');
+    try {
+      // S3 업로드만 수행
+      const [uploaded] = await uploadToS3(file, 'CHAT');
 
-    // 2) /complete로 Media 확정 → mediaId 받기
-    const completeBody = [{ fileKey: uploaded.fileKey, purpose: 'CHAT' }];
-    const completeRes = await apiClient.post(
-      '/api/upload/complete',
-      completeBody
-    );
-    const [media] = completeRes.data;
+      // 2) /complete로 Media 확정 → mediaId 받기
+      const completeBody = [{ fileKey: uploaded.fileKey, purpose: 'CHAT' }];
+      const completeRes = await apiClient.post(
+        '/api/upload/complete',
+        completeBody
+      );
+      const [media] = completeRes.data;
 
-    setUploadedFileInfo({
-      mediaIds: [media.mediaId],
-      fileName: uploaded.fileName,
-      fileSize: uploaded.fileSize,
-      contentType: uploaded.contentType,
-    });
-
-    // 같은 파일 재선택할 수 있도록 초기화
-    e.target.value = '';
+      setUploadedFileInfo({
+        mediaIds: [media.mediaId],
+        fileName: uploaded.fileName,
+        fileSize: uploaded.fileSize,
+        contentType: uploaded.contentType,
+      });
+    } catch (err) {
+      console.error('파일 업로드 실패:', err);
+      setPreviewUrl(null);
+      alert(getUploadErrorMessage(err));
+    } finally {
+      // 같은 파일 재선택할 수 있도록 초기화
+      e.target.value = '';
+    }
   };
 
   // 전송 버튼 클릭 또는 Enter

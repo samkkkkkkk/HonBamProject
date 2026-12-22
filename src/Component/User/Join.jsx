@@ -238,6 +238,7 @@ const Join = () => {
     const { uploadUrl, fileKey } = await uploadApi.getProfilePresigned({
       fileName: file.name,
       contentType: file.type,
+      fileSize: file.size,
     });
 
     await uploadApi.putToS3({ uploadUrl, file });
