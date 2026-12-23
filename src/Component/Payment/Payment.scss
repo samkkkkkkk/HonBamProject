@@ -1,0 +1,271 @@
+// 결제, 결제 완료, 결제 실패 화면 공통 스타일. 색은 index.css의 --hb-* 변수를 쓴다.
+.pay,
+.pay-result {
+  margin: 0 auto;
+  color: var(--hb-text);
+  font-size: 15px;
+  line-height: 1.6;
+
+  h1 {
+    font-size: 28px;
+    line-height: 1.3;
+  }
+
+  h2 {
+    font-size: 18px;
+    line-height: 1.4;
+  }
+}
+
+.pay {
+  display: grid;
+  gap: 40px;
+  max-width: 1040px;
+  padding: 56px 32px 80px;
+
+  fieldset {
+    min-width: 0;
+    border: 0;
+  }
+
+  legend {
+    margin-bottom: 14px;
+    font-size: 18px;
+    font-weight: 700;
+  }
+}
+
+.pay__header {
+  display: grid;
+  gap: 8px;
+
+  p {
+    color: var(--hb-muted);
+  }
+}
+
+.pay__form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: 48px;
+  align-items: start;
+}
+
+.pay__choices {
+  display: grid;
+  gap: 36px;
+}
+
+.pay__summary {
+  position: sticky;
+  top: 24px;
+}
+
+// 구독 기간, 결제 방법
+.pay-plans {
+  display: grid;
+  gap: 10px;
+
+  .pay-option {
+    padding: 18px 20px;
+  }
+
+  strong {
+    display: block;
+    font-size: 17px;
+  }
+
+  small {
+    color: var(--hb-muted);
+    font-size: 14px;
+  }
+}
+
+.pay-methods {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+
+  .pay-option {
+    height: 54px;
+    padding: 0 16px;
+  }
+}
+
+.pay-option {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  border: 1px solid var(--hb-line);
+  border-radius: var(--hb-radius);
+  background: var(--hb-surface);
+  cursor: pointer;
+
+  &:hover {
+    border-color: var(--hb-line-strong);
+  }
+
+  &:has(:checked) {
+    border-color: var(--hb-accent);
+    background: var(--hb-accent-tint);
+    box-shadow: inset 0 0 0 1px var(--hb-accent);
+  }
+
+  &:has(:focus-visible) {
+    outline: 2px solid var(--hb-accent);
+    outline-offset: 2px;
+  }
+
+  input {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    border: 2px solid var(--hb-line-strong);
+    border-radius: 50%;
+    outline: none;
+    appearance: none;
+    cursor: pointer;
+
+    &:checked {
+      border: 6px solid var(--hb-accent);
+    }
+  }
+}
+
+.pay-option__price {
+  margin-left: auto;
+  font-size: 18px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+// 결제 내용, 입금 안내
+.pay-box {
+  display: grid;
+  gap: 18px;
+  padding: 24px;
+  border-radius: 12px;
+  background: var(--hb-surface);
+}
+
+.pay-deposit {
+  width: 100%;
+  max-width: 480px;
+
+  .pay-list + .pay-list {
+    padding-top: 18px;
+    border-top: 1px solid var(--hb-line);
+  }
+}
+
+.pay-list {
+  display: grid;
+  gap: 12px;
+
+  div {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+  }
+
+  dt {
+    flex: none;
+    color: var(--hb-muted);
+  }
+
+  dd {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    text-align: right;
+  }
+
+  .pay-list__total {
+    align-items: baseline;
+    padding-top: 16px;
+    border-top: 1px solid var(--hb-line);
+
+    dd {
+      font-size: 24px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+  }
+}
+
+.pay-hint,
+.pay-error {
+  font-size: 13px;
+
+  &:empty {
+    display: none;
+  }
+}
+
+.pay-hint {
+  color: var(--hb-muted);
+}
+
+.pay-error {
+  color: var(--hb-danger);
+}
+
+.pay-notice {
+  padding: 12px 14px;
+  border-radius: var(--hb-radius);
+  background: var(--hb-surface);
+  color: var(--hb-ok);
+}
+
+.pay-empty {
+  display: grid;
+  gap: 16px;
+  justify-items: center;
+  padding: 56px 20px;
+  border-radius: 12px;
+  background: var(--hb-surface);
+  color: var(--hb-muted);
+  text-align: center;
+}
+
+// 완료, 실패 화면
+.pay-result {
+  display: grid;
+  gap: 24px;
+  max-width: 480px;
+  padding: 72px 20px;
+}
+
+.pay-result__title {
+  display: grid;
+  gap: 8px;
+
+  p {
+    color: var(--hb-muted);
+  }
+}
+
+.pay-result__actions {
+  display: grid;
+  gap: 10px;
+}
+
+@media (max-width: 900px) {
+  .pay {
+    gap: 32px;
+    padding: 32px 20px 48px;
+  }
+
+  .pay__form {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 32px;
+  }
+
+  .pay__summary {
+    position: static;
+  }
+
+  .pay-result {
+    padding: 40px 20px;
+  }
+}

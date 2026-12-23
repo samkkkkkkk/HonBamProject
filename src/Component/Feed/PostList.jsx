@@ -5,7 +5,8 @@ import PostCard from './PostCard';
 import { likeApi } from '@/api/like';
 import { postApi } from '@/api/post';
 
-const PostList = ({ posts = [], setPosts, showDelete = true }) => {
+// 응답에 작성자 ID가 없어 글마다 내 글인지 알 수 없다. 내 글만 보여 주는 화면에서만 showDelete를 켠다.
+const PostList = ({ posts = [], setPosts, showDelete = false }) => {
   if (!posts || posts.length === 0) {
     return <p className={styles.empty}>게시물이 없습니다.</p>;
   }
@@ -31,14 +32,14 @@ const PostList = ({ posts = [], setPosts, showDelete = true }) => {
       return;
     }
     await postApi.deletePost(postId);
-    setPosts((prev) => prev.filter((p) => p.id !== postId));
+    setPosts((prev) => prev.filter((p) => p.postId !== postId));
   };
 
   return (
     <div className={styles.list}>
       {posts.map((post) => (
         <PostCard
-          key={post.id}
+          key={post.postId}
           post={post}
           onLike={handleLike}
           onDelete={handleDelete}

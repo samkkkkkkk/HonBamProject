@@ -2,7 +2,7 @@
 import React from 'react';
 import styles from './PostCard.module.css';
 import { FaHeart, FaRegHeart, FaCommentDots } from 'react-icons/fa';
-import defaltImage from '@/assets/2-1.png';
+import defaultImage from '@/assets/2-1.png';
 import { API_BASE_URL } from '@/config/host-config';
 import { useNavigate } from 'react-router-dom';
 
@@ -34,8 +34,14 @@ const PostCard = ({ post, onLike, onDelete, showDelete }) => {
         <div className={styles.user}>
           <div className={styles.avatar}>
             <img
-              src={authorProfileUrl || '/assets/default_profile.png'}
+              src={authorProfileUrl || defaultImage}
               alt="profile"
+              onError={(e) => {
+                // 프로필 URL을 불러오지 못하면 기본 이미지로 1회만 대체
+                if (!e.currentTarget.src.endsWith(defaultImage)) {
+                  e.currentTarget.src = defaultImage;
+                }
+              }}
             />
           </div>
           <div>

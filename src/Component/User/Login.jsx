@@ -1,20 +1,36 @@
-import { useContext, useState } from 'react';
-import './Login.scss';
+import { useContext, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import AuthContext from '@/util/AuthContext';
-import { Link, useNavigate } from 'react-router-dom';
 import UserContext from '@/util/UserContext';
-import naverLogo from '@/assets/naverLoginLogo.png';
-import kakao_login from '@/assets/kakao_login.png';
 import { API_BASE_URL } from '@/config/host-config';
+import AuthLayout from './AuthLayout';
+import AuthField from './AuthField';
+
+// 서버는 없는 이메일이면 404, 비밀번호가 틀리면 400을 준다.
+// 가입된 이메일인지 드러나지 않도록 둘을 구분하지 않고 안내한다.
+const getLoginErrorMessage = (status) =>
+  status === 400 || status === 404
+    ? '이메일 또는 비밀번호가 맞지 않습니다.'
+    : '로그인하지 못했습니다. 잠시 후 다시 시도해 주세요.';
 
 const Login = () => {
-  const redirection = useNavigate();
+  const navigate = useNavigate();
+  const { state } = useLocation();
   const { onLogin } = useContext(AuthContext);
   const { fetchUserInfo } = useContext(UserContext);
 
-  const [email, setEmail] = useState('');
+  // 가입을 마치고 넘어오면 방금 쓴 이메일을 채워 둔다
+  const [email, setEmail] = useState(state?.joinedEmail ?? '');
   const [password, setPassword] = useState('');
+  const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
+  const emailRef = useRef(null);
+  const passwordRef = useRef(null);
+
+  const changeHandler = (key, setValue) => (e) => {
+    setValue(e.target.value);
+    setErrors((prev) => ({ ...prev, [key]: '', form: '' }));
+  };
 
   const loginHandler = async (e) => {
     e.preventDefault();
@@ -22,98 +38,102 @@ const Login = () => {
       return;
     }
 
+    const nextErrors = {
+      email: email.trim() ? '' : '이메일을 입력해 주세요.',
+      password: password ? '' : '비밀번호를 입력해 주세요.',
+    };
+    setErrors(nextErrors);
+    if (nextErrors.email || nextErrors.password) {
+      (nextErrors.email ? emailRef : passwordRef).current.focus();
+      return;
+    }
+
     setLoading(true);
     try {
-      // 반드시 await
-      const result = await onLogin(email, password);
-      if (result?.success) {
-        // 선택: 유저 정보 미리 채우기
-        await fetchUserInfo();
-        redirection('/'); // 또는 navigate('/', { replace: true })
-      } else {
-        alert(result?.message ?? '로그인에 실패했습니다.');
+      const result = await onLogin(email.trim(), password);
+      if (!result?.success) {
+        setErrors({ form: getLoginErrorMessage(result?.status) });
+        return;
       }
-    } catch (err) {
-      alert(err?.message ?? '로그인 요청 중 오류가 발생했습니다.');
+      await fetchUserInfo();
+      navigate('/');
     } finally {
       setLoading(false);
     }
   };
 
-  const naverLoginOnclick = async (e) => {
-    e.preventDefault();
-    // Spring Security OAuth2 Client의 기본 엔드포인트로 이동
-    window.location.href = `${API_BASE_URL}/oauth2/authorization/naver`;
-  };
-
   return (
-    <div className="login-container">
-      <div className="login-box">
-        <h1 className="login-title">로그인</h1>
-        <form className="login-form" onSubmit={loginHandler}>
-          <div className="input-group">
-            <label htmlFor="email" className="input-label">
-              이메일
-            </label>
-            <input
-              type="text"
-              id="email"
-              className="input-field"
-              placeholder="이메일을 입력하세요"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              autoComplete="username"
-            />
-          </div>
-          <div className="input-group">
-            <label htmlFor="password" className="input-label">
-              비밀번호
-            </label>
-            <input
-              type="password"
-              id="password"
-              className="input-field"
-              placeholder="비밀번호를 입력하세요"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              autoComplete="current-password"
-            />
-          </div>
-          <button type="submit" className="login-button" disabled={loading}>
-            {loading ? '로그인 중...' : '로그인'}
-          </button>
-        </form>
-        <div className="login-options">
-          <a href="#" className="find-id">
-            아이디 찾기
-          </a>
-          <a href="#" className="find-password">
-            비밀번호 찾기
-          </a>
-          <Link className="sign-up" to={'/Join'}>
-            회원가입
-          </Link>
-        </div>
-        <div className="naver-login">
-          <button
-            onClick={() => {
-              window.location.href = `${API_BASE_URL}/oauth2/authorization/naver`;
-            }}
+    <AuthLayout>
+      <h1>로그인</h1>
+      {state?.joinedEmail && (
+        <p className="auth__notice" role="status">
+          가입이 완료되었습니다. 로그인해 주세요.
+        </p>
+      )}
+      <form className="auth__form" onSubmit={loginHandler} noValidate>
+        <AuthField
+          ref={emailRef}
+          id="email"
+          label="이메일"
+          type="email"
+          autoComplete="username"
+          value={email}
+          onChange={changeHandler('email', setEmail)}
+          error={errors.email}
+        />
+        <AuthField
+          ref={passwordRef}
+          id="password"
+          label="비밀번호"
+          type="password"
+          autoComplete="current-password"
+          value={password}
+          onChange={changeHandler('password', setPassword)}
+          error={errors.password}
+        />
+        <p className="auth-error" role="alert">
+          {errors.form}
+        </p>
+        <button type="submit" className="hb-button" disabled={loading}>
+          {loading ? '로그인 중' : '로그인'}
+        </button>
+      </form>
+      <div className="auth-social">
+        <a
+          className="auth-social__naver"
+          href={`${API_BASE_URL}/oauth2/authorization/naver`}
+        >
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 16 16"
+            fill="currentColor"
+            aria-hidden="true"
           >
-            <img src={naverLogo} alt="네이버로그인" />
-          </button>
-        </div>
-        <div className="kakao-login">
-          <button
-            onClick={() => {
-              window.location.href = `${API_BASE_URL}/oauth2/authorization/kakao`;
-            }}
+            <path d="M10.8 8.6 5 0H0v16h5.2V7.4L11 16h5V0h-5.2z" />
+          </svg>
+          네이버로 로그인
+        </a>
+        <a
+          className="auth-social__kakao"
+          href={`${API_BASE_URL}/oauth2/authorization/kakao`}
+        >
+          <svg
+            width="18"
+            height="17"
+            viewBox="0 0 18 17"
+            fill="currentColor"
+            aria-hidden="true"
           >
-            <img src={kakao_login} alt="카카오로그인" />
-          </button>
-        </div>
+            <path d="M9 0C4 0 0 3.1 0 7c0 2.5 1.7 4.7 4.2 5.9l-.9 3.4c-.1.3.3.5.5.4l4-2.7 1.2.1c5 0 9-3.1 9-7.1S14 0 9 0z" />
+          </svg>
+          카카오로 로그인
+        </a>
       </div>
-    </div>
+      <p className="auth__switch">
+        아직 회원이 아니신가요? <Link to="/Join">회원가입</Link>
+      </p>
+    </AuthLayout>
   );
 };
 

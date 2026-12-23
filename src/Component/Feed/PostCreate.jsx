@@ -4,7 +4,7 @@ import { postApi } from '@/api/post';
 import apiClient from '@/config/axiosConfig';
 import styles from './PostCreate.module.css';
 import { useNavigate } from 'react-router-dom';
-import { uploadToS3 } from '@/util/s3Uploader';
+import { getUploadErrorMessage, uploadToS3 } from '@/util/s3Uploader';
 
 const PostCreate = ({ onCreated }) => {
   const [content, setContent] = useState('');
@@ -28,13 +28,14 @@ const PostCreate = ({ onCreated }) => {
       return;
     }
 
+    // 미리보기 만들기
+    const nextPreviews = files.map((f) => ({
+      url: URL.createObjectURL(f),
+      name: f.name,
+    }));
+
     setUploading(true);
     try {
-      // 미리보기 만들기
-      const nextPreviews = files.map((f) => ({
-        url: URL.createObjectURL(f),
-        name: f.name,
-      }));
       setPreviews((prev) => [...prev, ...nextPreviews]);
 
       // presigned -> S3 PUT
@@ -54,7 +55,9 @@ const PostCreate = ({ onCreated }) => {
       setMediaIds((prev) => [...prev, ...medias.map((m) => m.mediaId)]);
     } catch (err) {
       console.error('이미지 업로드 실패:', err);
-      alert('이미지 업로드 실패');
+      // 올라가지 않은 파일이 첨부된 것처럼 보이지 않도록 미리보기를 되돌린다
+      setPreviews((prev) => prev.filter((p) => !nextPreviews.includes(p)));
+      alert(getUploadErrorMessage(err));
     } finally {
       setUploading(false);
       e.target.value = '';

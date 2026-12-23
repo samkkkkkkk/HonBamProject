@@ -5,6 +5,7 @@ import React, {
   useRef,
   useEffect,
   useMemo,
+  useCallback,
 } from 'react';
 import { chatApi } from '@/api/chat';
 import {
@@ -16,15 +17,45 @@ import {
 } from '@/config/stompClient';
 import UserContext from './UserContext';
 import AuthContext from './AuthContext';
+import {
+  getLastServerMessage,
+  isLocalMessage,
+  loadUnsentMessages,
+  mergeServerMessages,
+  revokePreview,
+  saveUnsentMessages,
+  unsentKey,
+} from './chatMessages';
+
+const SEND_TIMEOUT_MS = 10000; // 저장 확인을 기다리는 시간
+const SYNC_PAGE_SIZE = 50;
+const SYNC_RETRY_DELAY_MS = 2000;
 
 const ChatContext = createContext();
 
 export const ChatProvider = ({ children }) => {
   // === 기본 상태 ===
   const [rooms, setRooms] = useState([]);
+  const [roomsLoaded, setRoomsLoaded] = useState(false);
   const [openRooms, setOpenRooms] = useState([]);
   const [currentRoom, setCurrentRoom] = useState(null);
-  const [messages, setMessages] = useState([]);
+  const [messages, setMessagesState] = useState([]);
+
+  // 비동기 콜백에서도 항상 최신 목록을 볼 수 있도록 ref와 state를 함께 갱신
+  const messagesRef = useRef([]);
+  const activeUnsentKey = useRef(null); // 현재 방의 미확인 메시지 저장 위치
+  const setMessages = useCallback((next) => {
+    messagesRef.current =
+      typeof next === 'function' ? next(messagesRef.current) : next;
+    setMessagesState(messagesRef.current);
+    if (activeUnsentKey.current) {
+      saveUnsentMessages(activeUnsentKey.current, messagesRef.current);
+    }
+  }, []);
+
+  const activeRoomUuid = useRef(null);
+  const missedAfterId = useRef(null); // 이 id 이후로 놓친 메시지가 있을 수 있음
+  const localSeq = useRef(0);
 
   const stompInitialized = useRef(false); // 중복 연결 방지
   const { id: userId, nickname, userName } = useContext(UserContext);
@@ -42,14 +73,16 @@ export const ChatProvider = ({ children }) => {
   // === 방 목록 불러오기 ===
   const fetchRooms = async () => {
     if (!isLoggedIn) {
-      return;
+      return [];
     }
     const res = await chatApi.roomList();
-    if (res.success) {
-      setRooms(res.data);
-    } else {
+    if (!res.success) {
       console.error('[ChatContext] 방 목록 로드 실패:', res.message);
+      return [];
     }
+    setRooms(res.data);
+    setRoomsLoaded(true);
+    return res.data;
   };
 
   useEffect(() => {
@@ -57,6 +90,73 @@ export const ChatProvider = ({ children }) => {
       fetchRooms();
     }
   }, [isLoggedIn, userId]);
+
+  // === 놓친 메시지 불러오기 ===
+  // 마지막으로 받은 메시지까지 최신순으로 거슬러 올라가며 조회해 병합한다.
+  const syncMissedMessages = async (attempts = 1) => {
+    const roomUuid = activeRoomUuid.current;
+    if (!roomUuid) {
+      return;
+    }
+    const baseId =
+      missedAfterId.current ??
+      getLastServerMessage(messagesRef.current)?.id ??
+      null;
+    // 저장 여부가 불확실한 메시지가 있으면 그 전송 시점까지 거슬러 확인
+    const sentAfterIds = messagesRef.current
+      .filter((m) => isLocalMessage(m) && m.sent)
+      .map((m) => m.afterId);
+    const afterId =
+      baseId === null && sentAfterIds.length === 0
+        ? null
+        : Math.min(...sentAfterIds, Number(baseId ?? Infinity));
+
+    const missed = [];
+    let cursorId = null;
+    let attemptsLeft = attempts;
+    let done = false;
+
+    while (!done) {
+      const res = await chatApi.getMessagesCursor(
+        roomUuid,
+        cursorId,
+        SYNC_PAGE_SIZE
+      );
+      if (activeRoomUuid.current !== roomUuid) {
+        return; // 조회 중 방이 바뀜
+      }
+      if (!res.success) {
+        attemptsLeft -= 1;
+        if (attemptsLeft <= 0) {
+          console.error('[ChatContext] 놓친 메시지 조회 실패:', res.message);
+          return; // missedAfterId가 남아 있어 다음 동기화 때 이어서 복구
+        }
+        await new Promise((r) => setTimeout(r, SYNC_RETRY_DELAY_MS));
+        continue;
+      }
+
+      missed.unshift(...[...res.data].reverse());
+      cursorId = missed[0]?.id;
+      done =
+        res.data.length < SYNC_PAGE_SIZE ||
+        afterId === null ||
+        Number(cursorId) <= Number(afterId);
+    }
+
+    setMessages((prev) => mergeServerMessages(prev, missed, userId));
+    if (missedAfterId.current === baseId) {
+      missedAfterId.current = null;
+    }
+  };
+
+  const handleConnected = () => {
+    fetchRooms(); // 끊긴 동안 바뀐 안읽음 수 갱신
+
+    // 새 메시지가 도착해 마지막 id가 바뀌기 전에 기준점을 기록
+    missedAfterId.current ??=
+      getLastServerMessage(messagesRef.current)?.id ?? null;
+    syncMissedMessages(3);
+  };
 
   // === WebSocket 초기화 ===
   useEffect(() => {
@@ -66,7 +166,7 @@ export const ChatProvider = ({ children }) => {
     stompInitialized.current = true;
 
     // 1회만 WebSocket 연결
-    initializeWebSocket(userId, (summary) => {
+    const handleSummary = (summary) => {
       const { roomUuid, unReadCount } = summary;
 
       // 같은 값이면 무시 (렌더링 차단)
@@ -78,10 +178,11 @@ export const ChatProvider = ({ children }) => {
           return r.roomUuid === roomUuid ? { ...r, unReadCount } : r;
         })
       );
-    });
+    };
+    initializeWebSocket(userId, handleSummary, handleConnected);
 
     return () => {
-      disconnectWebSocket();
+      handleLogoutCleanup(); // 다음 사용자에게 이전 대화가 남지 않도록 초기화
       stompInitialized.current = false;
     };
   }, [isLoggedIn, userId]);
@@ -94,13 +195,17 @@ export const ChatProvider = ({ children }) => {
     }
   };
 
+  // 방을 만들거나 초대하면 이름, 인원, 종류가 바뀌므로 목록에서 최신 정보를 찾아 함께 돌려준다.
+  const refreshRoom = async (roomUuid) =>
+    (await fetchRooms()).find((r) => r.roomUuid === roomUuid);
+
   // === 방 생성 ===
   const createRoom = async (payload) => {
     const res = await chatApi.createRoom(payload);
-    if (res.success) {
-      await fetchRooms();
+    if (!res.success) {
+      return res;
     }
-    return res;
+    return { ...res, room: await refreshRoom(res.data.roomUuid) };
   };
 
   // === 오픈채팅 참여 ===
@@ -114,7 +219,11 @@ export const ChatProvider = ({ children }) => {
 
   // === 유저 초대 ===
   const inviteUsers = async (roomUuid, userIds) => {
-    return chatApi.invite(roomUuid, userIds);
+    const res = await chatApi.inviteUsers(roomUuid, userIds);
+    if (!res.success) {
+      return res;
+    }
+    return { ...res, room: await refreshRoom(roomUuid) };
   };
 
   // === 방 선택 ===
@@ -144,32 +253,18 @@ export const ChatProvider = ({ children }) => {
       ...room,
       lastReadMessageId: lastReadMessageId ?? room.lastReadMessageId ?? null,
     }));
-    setMessages([]);
+    activeRoomUuid.current = room.roomUuid;
+    activeUnsentKey.current = unsentKey(userId, room.roomUuid);
+    missedAfterId.current = null;
+    const unsent = loadUnsentMessages(activeUnsentKey.current);
+    setMessages(unsent);
 
     // 새 구독 등록
     subscribeToRoom(room.roomUuid, (event) => {
       switch (event.type) {
         case 'MESSAGE': {
           const msg = event.body;
-          setMessages((prev) => {
-            const idx = prev.findIndex(
-              (m) =>
-                m.id?.toString().startsWith('local-') &&
-                m.content === msg.content &&
-                m.senderId === userId
-            );
-            if (idx !== -1) {
-              const updated = [...prev];
-              const prevMsg = prev[idx];
-              const prevFile = prevMsg?.files?.[0];
-              if (prevFile?.isLocalPreview && prevFile.fileUrl) {
-                URL.revokeObjectURL(prevFile.fileUrl);
-              }
-              updated[idx] = msg;
-              return updated;
-            }
-            return [...prev, msg];
-          });
+          setMessages((prev) => mergeServerMessages(prev, [msg], userId));
           break;
         }
 
@@ -228,56 +323,127 @@ export const ChatProvider = ({ children }) => {
           console.debug('[ChatContext] Unhandled event:', event);
       }
     });
+
+    // 복원한 메시지 중 실제로는 저장된 것이 있는지 확인
+    if (unsent.some((m) => m.sent)) {
+      syncMissedMessages();
+    }
   };
 
   // === 메시지 전송 ===
-  const sendChatMessage = ({ content, messageType, mediaIds, files }) => {
-    if (!currentRoom?.roomUuid) {
-      return;
-    }
-    const payload = {
-      roomUuid: currentRoom.roomUuid,
+  const setMessageStatus = (localId, status) =>
+    setMessages((prev) =>
+      prev.map((m) => (m.id === localId ? { ...m, status } : m))
+    );
+
+  const isSending = (localId) =>
+    messagesRef.current.some((m) => m.id === localId && m.status === 'sending');
+
+  // 로컬 메시지를 목록 맨 아래에 추가하고 전송
+  const transmit = (draft) => {
+    const { roomUuid, messageType, content, mediaIds } = draft;
+    const localId = `local-${Date.now()}-${localSeq.current++}`;
+    const sent = sendMessage({
+      roomUuid,
       messageType,
       content: content || null,
-      mediaIds: mediaIds || [],
-    };
-    sendMessage(payload);
+      mediaIds,
+    });
 
     setMessages((prev) => [
       ...prev,
       {
-        id: `local-${Date.now()}`,
-        roomUuid: currentRoom.roomUuid,
-        senderId: userId,
-        senderName: nickname || userName || '나',
-        messageType,
-        content,
-        files: files?.length
-          ? files
-          : (mediaIds || []).map((id) => ({
-              mediaId: id,
-              fileUrl: null,
-              fileName: null,
-              contentType: null,
-              fileSize: null,
-            })),
+        ...draft,
+        id: localId,
         timestamp: new Date().toISOString(),
-        unReadUserCount: null,
+        status: sent ? 'sending' : 'failed',
+        sent,
+        afterId: Number(
+          getLastServerMessage(prev)?.id ?? currentRoom?.lastReadMessageId ?? 0
+        ),
       },
     ]);
+
+    if (!sent) {
+      return;
+    }
+
+    // 제한 시간 내에 저장본이 돌아오지 않으면 서버에서 확인 후 실패 처리
+    setTimeout(async () => {
+      if (!isSending(localId)) {
+        return;
+      }
+      await syncMissedMessages();
+      if (isSending(localId)) {
+        setMessageStatus(localId, 'failed');
+      }
+    }, SEND_TIMEOUT_MS);
+  };
+
+  const sendChatMessage = ({ content, messageType, mediaIds, files }) => {
+    if (!currentRoom?.roomUuid) {
+      return;
+    }
+    transmit({
+      roomUuid: currentRoom.roomUuid,
+      senderId: userId,
+      senderName: nickname || userName || '나',
+      messageType,
+      content,
+      mediaIds: mediaIds || [],
+      files: files?.length
+        ? files
+        : (mediaIds || []).map((id) => ({
+            mediaId: id,
+            fileUrl: null,
+            fileName: null,
+            contentType: null,
+            fileSize: null,
+          })),
+      unReadUserCount: null,
+    });
+  };
+
+  // === 실패한 메시지 재전송 / 삭제 ===
+  const retryMessage = async (localId) => {
+    const findFailed = () =>
+      messagesRef.current.find(
+        (m) => m.id === localId && m.status === 'failed'
+      );
+
+    // 응답만 못 받고 실제로는 저장됐을 수 있으므로 먼저 확인 (중복 전송 방지)
+    if (findFailed()?.sent) {
+      await syncMissedMessages();
+    }
+
+    const message = findFailed();
+    if (!message) {
+      return;
+    }
+    setMessages((prev) => prev.filter((m) => m.id !== localId));
+    transmit(message);
+  };
+
+  const discardMessage = (localId) => {
+    revokePreview(messagesRef.current.find((m) => m.id === localId));
+    setMessages((prev) => prev.filter((m) => m.id !== localId));
   };
 
   // === 로그아웃 처리 ===
   const handleLogoutCleanup = () => {
     disconnectWebSocket();
     setCurrentRoom(null);
+    activeRoomUuid.current = null;
+    activeUnsentKey.current = null; // 보관된 메시지는 지우지 않도록 먼저 해제
     setMessages([]);
+    missedAfterId.current = null;
   };
 
   return (
     <ChatContext.Provider
       value={{
         rooms,
+        roomsLoaded,
         directRooms,
         groupRooms,
         joinedOpenRooms,
@@ -294,6 +460,8 @@ export const ChatProvider = ({ children }) => {
         selectRoom,
         setCurrentRoom,
         sendChatMessage,
+        retryMessage,
+        discardMessage,
         handleLogoutCleanup,
       }}
     >

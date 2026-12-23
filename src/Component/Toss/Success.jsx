@@ -1,21 +1,16 @@
 import { useContext, useEffect, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
-import '@/Component/Toss/Success.scss';
-import LoadingPage from '@/util/Loading';
-import AuthContext from '@/util/AuthContext';
-import UserContext from '@/util/UserContext';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { payAPI } from '@/api/pay';
+import DepositInfo from '@/Component/Payment/DepositInfo';
+import { formatDateTime, formatWon } from '@/Component/Payment/payment';
+import UserContext from '@/util/UserContext';
+import '@/Component/Payment/Payment.scss';
 
 export function SuccessPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const [responseData, setResponseData] = useState(null);
-  const [loading, setLoading] = useState(true);
-
-  // 선택: 필요 시 재검증/상태동기화를 위해 사용
-  const { isLoggedIn } = useContext(AuthContext);
-  const { fetchUserInfo, userRole, userName } = useContext(UserContext);
-
+  const { fetchUserInfo } = useContext(UserContext);
+  const [payment, setPayment] = useState(null);
   const calledRef = useRef(false);
 
   useEffect(() => {
@@ -23,129 +18,97 @@ export function SuccessPage() {
       return;
     }
     calledRef.current = true;
-    const confirmRequestData = {
-      orderId: searchParams.get('orderId'),
-      amount: +searchParams.get('amount'),
-      paymentKey: searchParams.get('paymentKey'),
-    };
 
     (async () => {
-      // 1) 백엔드에 confirm 요청 (httpOnly 쿠키 자동 포함)
-      const confirmed = await payAPI.confirm(confirmRequestData);
-      if (!confirmed.success) {
-        navigate(
-          `/fail?code=${confirmed.code || ''}&message=${encodeURIComponent(confirmed.message || '결제 승인 실패')}`
-        );
+      const res = await payAPI.confirm({
+        orderId: searchParams.get('orderId'),
+        amount: Number(searchParams.get('amount')),
+        paymentKey: searchParams.get('paymentKey'),
+      });
+      if (!res.success) {
+        navigate(`/fail?message=${encodeURIComponent(res.message)}`, {
+          replace: true,
+        });
         return;
       }
-
-      // 2) 결제 등급 승격(서버 유저 상태 갱신)
-      const promoted = await payAPI.promoteUserPay();
-      if (!promoted.success) {
-        // 등급 승격 실패 시에도 결제는 완료된 상태 — UX에 맞게 처리
-        console.warn('paypromote 실패:', promoted.message);
-      }
-
-      await fetchUserInfo();
-
-      console.log('userRole 변화: ', userName);
-
-      setResponseData(confirmed.data);
-      setLoading(false);
+      setPayment(res.data);
+      await fetchUserInfo(); // 상단 메뉴의 회원 등급을 갱신한다
     })();
   }, []);
 
-  const {
-    amount,
-    discount = 0,
-    orderId,
-    orderName,
-    paidAt,
-    method,
-  } = responseData || {};
+  if (!payment) {
+    return (
+      <main className="pay-result">
+        <div className="pay-result__title" role="status">
+          <h1>결제를 확인하고 있습니다</h1>
+          <p>창을 닫지 말고 잠시만 기다려 주세요.</p>
+        </div>
+      </main>
+    );
+  }
 
-  const cancel = async () => {
-    const payload = {
-      orderId: searchParams.get('orderId'),
-      amount: searchParams.get('amount'),
-      paymentKey: searchParams.get('paymentKey'),
-      method: searchParams.get('method'),
-    };
-    const res = await payAPI.cancel(payload);
-    if (!res.success) {
-      alert(res.message || '결제 취소에 실패했습니다.');
-    } else {
-      alert('결제가 취소되었습니다.');
-      navigate('/');
-    }
-  };
-
-  const formatDate = (dateString) => {
-    const date = new Date(dateString);
-    return date.toLocaleString('ko-KR', {
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-    });
-  };
-
-  if (loading) {
-    return <LoadingPage />;
+  if (payment.paymentStatus === 'WAITING_FOR_DEPOSIT') {
+    return (
+      <main className="pay-result">
+        <div className="pay-result__title">
+          <h1>아래 계좌로 입금해 주세요</h1>
+          <p>
+            입금한 뒤 구독권 결제 화면에서 입금 확인을 누르면 구독이 시작됩니다.
+          </p>
+        </div>
+        <section className="pay-box">
+          <DepositInfo payment={payment} />
+        </section>
+        <div className="pay-result__actions">
+          <Link className="hb-button" to="/pay">
+            입금 확인하러 가기
+          </Link>
+          <Link className="hb-button hb-button--line" to="/">
+            홈으로
+          </Link>
+        </div>
+      </main>
+    );
   }
 
   return (
-    <>
-      {loading ? (
-        LoadingPage
-      ) : (
-        <div className="payment-container">
-          <h1 className="payment-title">결제가 완료되었습니다!</h1>
-          <p className="payment-subtitle">
-            감사합니다. 구독이 활성화되었습니다.
-          </p>
-
-          <div className="payment-info">
-            <div className="payment-row">
-              <span className="payment-label">구독권</span>
-              <span className="payment-value">{orderName}</span>
-            </div>
-            <div className="payment-row">
-              <span className="payment-label">결제 날짜</span>
-              <span className="payment-value">{formatDate(paidAt)}</span>
-            </div>
-            <div className="payment-row">
-              <span className="payment-label">주문 번호</span>
-              <span className="payment-value">{orderId}</span>
-            </div>
-            <div className="payment-row">
-              <span className="payment-label">결제 방법</span>
-              <span className="payment-value">{method}</span>
-            </div>
-            <div className="payment-row">
-              <span className="payment-label">상품 요금</span>
-              <span className="payment-value">{amount}원</span>
-            </div>
-            <div className="payment-row">
-              <span className="payment-label">할인 금액</span>
-              <span className="payment-value">-{discount}원</span>
-            </div>
-            <div className="payment-row">
-              <span className="payment-label">총 결제 금액</span>
-              <span className="payment-value-highlight">
-                {amount - discount}원
-              </span>
-            </div>
+    <main className="pay-result">
+      <div className="pay-result__title">
+        <h1>결제가 완료되었습니다</h1>
+        <p>지금부터 추천맛집과 레시피를 모두 이용할 수 있습니다.</p>
+      </div>
+      <section className="pay-box">
+        <dl className="pay-list">
+          <div>
+            <dt>구독권</dt>
+            <dd>{payment.orderName}</dd>
           </div>
-
-          <button className="payment-button" onClick={() => navigate('/')}>
-            홈으로
-          </button>
-        </div>
-      )}
-      );
-    </>
+          <div>
+            <dt>결제 방법</dt>
+            <dd>{payment.method}</dd>
+          </div>
+          <div>
+            <dt>결제 시각</dt>
+            <dd>{formatDateTime(payment.paidAt)}</dd>
+          </div>
+          <div>
+            <dt>주문 번호</dt>
+            <dd>{payment.orderId}</dd>
+          </div>
+          <div className="pay-list__total">
+            <dt>결제 금액</dt>
+            <dd>{formatWon(payment.amount)}</dd>
+          </div>
+        </dl>
+      </section>
+      <div className="pay-result__actions">
+        <Link className="hb-button" to="/recipe">
+          레시피 보러 가기
+        </Link>
+        <Link className="hb-button hb-button--line" to="/">
+          홈으로
+        </Link>
+      </div>
+    </main>
   );
 }

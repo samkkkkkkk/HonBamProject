@@ -1,7 +1,7 @@
 import React from 'react';
 import './ChatMessage.css';
 
-const ChatMessage = ({ message, currentUserId }) => {
+const ChatMessage = ({ message, currentUserId, onRetry, onDiscard }) => {
   const isMine = String(message.senderId) === String(currentUserId);
 
   const formatTime = (timestamp) => {
@@ -23,6 +23,16 @@ const ChatMessage = ({ message, currentUserId }) => {
   const renderFile = () => {
     if (!file) {
       return null;
+    }
+
+    // 새로고침 후 복원된 메시지는 미리보기가 없으므로 파일명만 표시
+    if (!file.fileUrl) {
+      return (
+        <div className="bubble file-bubble">
+          {file.fileName || '첨부파일'}
+          {message.content && <div className="caption">{message.content}</div>}
+        </div>
+      );
     }
 
     const ct = file.contentType || '';
@@ -85,7 +95,19 @@ const ChatMessage = ({ message, currentUserId }) => {
       <div className="bubble-container">
         {renderContent()}
 
-        {message.messageType !== 'SYSTEM' && (
+        {message.status === 'failed' && (
+          <div className="meta send-failed" role="alert">
+            <span>전송 실패</span>
+            <button type="button" onClick={() => onRetry(message.id)}>
+              재전송
+            </button>
+            <button type="button" onClick={() => onDiscard(message.id)}>
+              삭제
+            </button>
+          </div>
+        )}
+
+        {message.messageType !== 'SYSTEM' && message.status !== 'failed' && (
           <div className="meta">
             <span className="time">{time}</span>
             {isMine && message.unReadUserCount > 0 && (

@@ -4,7 +4,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faBars } from '@fortawesome/free-solid-svg-icons';
 import AuthContext from '@/util/AuthContext';
 import UserContext from '@/util/UserContext';
-import { Link, redirect, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { userAPI } from '@/api/user';
 
 export const Navbar = () => {
@@ -29,6 +29,10 @@ export const Navbar = () => {
   // UI state
   const [showLinks, setShowLinks] = useState(false);
   const handleToggleClick = () => setShowLinks((prev) => !prev);
+
+  // 메뉴에서 다른 화면으로 이동하면 펼친 메뉴를 닫는다
+  const { pathname } = useLocation();
+  useEffect(() => setShowLinks(false), [pathname]);
 
   // Context
   const { isLoggedIn, onLogout } = useContext(AuthContext);
@@ -72,20 +76,20 @@ export const Navbar = () => {
 
   // 프리미엄 로고
   const PremiumView = () => {
-    if (!isLoggedIn || userRole === 'COMMON') {
-      return (
-        <div className="app__navbar-logo">
-          <Link to="/">HONBAM</Link>
-        </div>
-      );
-    } else if (userRole === 'PREMIUM') {
+    if (isLoggedIn && userRole === 'PREMIUM') {
       return (
         <Link to="/">
           <div className="HonBamGIF"></div>
         </Link>
       );
     }
-    return null;
+
+    // 비로그인, 일반 회원, 관리자 등 나머지는 모두 기본 로고
+    return (
+      <div className="app__navbar-logo">
+        <Link to="/">HONBAM</Link>
+      </div>
+    );
   };
 
   // 회원탈퇴
@@ -152,13 +156,6 @@ export const Navbar = () => {
         </li>
         <li>
           <Link to="/feed">SNS</Link>
-        </li>
-        <li>
-          {isLoggedIn ? (
-            <Link to="/freeboard">문의</Link>
-          ) : (
-            <Link to="/login">문의</Link>
-          )}
         </li>
         <li>
           {isLoggedIn && (

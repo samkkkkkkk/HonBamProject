@@ -22,7 +22,7 @@ const MyFeedPage = () => {
   return (
     <div className={styles.container}>
       <h2 className={styles.title}>내 게시물</h2>
-      <PostList posts={posts} setPosts={setPosts} />
+      <PostList posts={posts} setPosts={setPosts} showDelete />
     </div>
   );
 };
