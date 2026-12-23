@@ -29,7 +29,6 @@ C:\myworkspace\HonBam\HonBam-front\
 │   ├───Component/          # 재사용 가능한 UI 컴포넌트 및 기능별 모듈
 │   │   ├───Board/          # 게시판 관련 컴포넌트 (AddBoard, SnsBoard, Comment 등)
 │   │   ├───Chat/           # 채팅 관련 컴포넌트 (Chat, AiChat, vsChat 등)
-│   │   ├───Inquiry/        # 문의 관련 컴포넌트
 │   │   ├───mainpage/       # 메인 페이지 관련 컴포넌트
 │   │   ├───Map/            # 지도 관련 컴포넌트
 │   │   ├───Navbar/         # 네비게이션 바 컴포넌트
