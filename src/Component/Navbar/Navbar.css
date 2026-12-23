@@ -192,7 +192,6 @@
 @media screen and (max-width: 1300px) {
   .app__navbar {
     flex-wrap: wrap;
-    min-height: 0;
     padding: 8px 20px;
   }
 

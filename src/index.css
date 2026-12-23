@@ -14,10 +14,18 @@
   --hb-accent: #f8d0e0; /* 마스코트 배경 분홍 */
   --hb-accent-hover: #f0b8cf;
   --hb-on-accent: #2a1620;
+  --hb-accent-tint: #2b2329; /* 선택한 항목의 배경 */
   --hb-danger: #ff9a8f;
   --hb-ok: #8fd6ab;
   --hb-radius: 8px;
-  --hb-nav-height: 112px; /* 넓은 화면의 상단 메뉴 높이 */
+  --hb-nav-height: 112px; /* 상단 메뉴 높이 */
+}
+
+/* 메뉴가 접히는 너비 (Navbar.css와 같은 기준) */
+@media screen and (max-width: 1300px) {
+  :root {
+    --hb-nav-height: 66px; /* 프리미엄 로고(50px)가 들어가는 높이 */
+  }
 }
 
 * {
@@ -66,4 +74,45 @@ a {
 code {
   font-family:
     source-code-pro, Menlo, Monaco, Consolas, 'Courier New', monospace;
+}
+
+/* 새로 만든 화면이 함께 쓰는 버튼 */
+.hb-button {
+  display: grid;
+  place-items: center;
+  height: 50px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: var(--hb-radius);
+  background: var(--hb-accent);
+  color: var(--hb-on-accent);
+  font-size: 15px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.hb-button:hover:not(:disabled) {
+  background: var(--hb-accent-hover);
+}
+
+.hb-button:focus-visible {
+  outline: 2px solid var(--hb-accent);
+  outline-offset: 2px;
+}
+
+.hb-button--line {
+  border: 1px solid var(--hb-line-strong);
+  background: none;
+  color: var(--hb-text);
+  font-weight: 500;
+}
+
+.hb-button--line:hover:not(:disabled) {
+  background: var(--hb-surface-2);
+}
+
+.hb-button--small {
+  height: 40px;
+  font-size: 14px;
 }

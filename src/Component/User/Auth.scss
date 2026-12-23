@@ -159,39 +159,6 @@
   font-size: 13px;
 }
 
-// 버튼
-.auth-button {
-  height: 50px;
-  padding: 0 20px;
-  border: 0;
-  border-radius: var(--hb-radius);
-  background: var(--hb-accent);
-  color: var(--hb-on-accent);
-  font-size: 15px;
-  font-weight: 700;
-  cursor: pointer;
-
-  &:hover:not(:disabled) {
-    background: var(--hb-accent-hover);
-  }
-}
-
-.auth-button--line {
-  border: 1px solid var(--hb-line-strong);
-  background: none;
-  color: var(--hb-text);
-  font-weight: 500;
-
-  &:hover:not(:disabled) {
-    background: var(--hb-surface-2);
-  }
-}
-
-.auth-button--small {
-  height: 40px;
-  font-size: 14px;
-}
-
 .auth__actions {
   display: grid;
   grid-template-columns: 110px 1fr;

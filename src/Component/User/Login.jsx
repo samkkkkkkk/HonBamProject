@@ -94,7 +94,7 @@ const Login = () => {
         <p className="auth-error" role="alert">
           {errors.form}
         </p>
-        <button type="submit" className="auth-button" disabled={loading}>
+        <button type="submit" className="hb-button" disabled={loading}>
           {loading ? '로그인 중' : '로그인'}
         </button>
       </form>

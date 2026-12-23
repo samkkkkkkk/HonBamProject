@@ -328,7 +328,7 @@ const Join = () => {
               type="password"
               autoComplete="new-password"
             />
-            <button type="submit" className="auth-button" disabled={submitting}>
+            <button type="submit" className="hb-button" disabled={submitting}>
               {submitting ? '확인 중' : '다음'}
             </button>
           </>
@@ -348,7 +348,7 @@ const Join = () => {
                 <div className="auth-photo__buttons">
                   <button
                     type="button"
-                    className="auth-button auth-button--line auth-button--small"
+                    className="hb-button hb-button--line hb-button--small"
                     onClick={() => fileRef.current.click()}
                   >
                     {photo ? '사진 바꾸기' : '사진 선택'}
@@ -356,7 +356,7 @@ const Join = () => {
                   {photo && (
                     <button
                       type="button"
-                      className="auth-button auth-button--line auth-button--small"
+                      className="hb-button hb-button--line hb-button--small"
                       onClick={removePhoto}
                     >
                       삭제
@@ -409,17 +409,13 @@ const Join = () => {
             <div className="auth__actions">
               <button
                 type="button"
-                className="auth-button auth-button--line"
+                className="hb-button hb-button--line"
                 disabled={submitting}
                 onClick={() => moveToStep(0)}
               >
                 이전
               </button>
-              <button
-                type="submit"
-                className="auth-button"
-                disabled={submitting}
-              >
+              <button type="submit" className="hb-button" disabled={submitting}>
                 {submitting ? '가입 중' : '가입하기'}
               </button>
             </div>
