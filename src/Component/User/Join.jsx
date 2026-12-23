@@ -1,473 +1,438 @@
-import { useCallback, useReducer, useRef, useState } from 'react';
-import './/Join.scss';
-import { initialState, joinReducer } from './joinReducer';
-import { debounce } from '@mui/material';
+import { useEffect, useRef, useState } from 'react';
 import axios from 'axios';
+import { Link, useNavigate } from 'react-router-dom';
 import { API_BASE_URL, USER } from '@/config/host-config';
-import { useNavigate } from 'react-router-dom';
-import addboard1 from '@/assets/addboard1.png';
 import { uploadApi } from '@/api/upload';
+import { getUploadErrorMessage } from '@/util/s3Uploader';
+import AuthLayout from './AuthLayout';
+import AuthField from './AuthField';
+import {
+  PASSWORD_RULES,
+  formatPhone,
+  toDigits,
+  validateField,
+  validatePhoto,
+} from './joinValidation';
+
+const REQUEST_URI = API_BASE_URL + USER;
+
+const INITIAL_VALUES = {
+  email: '',
+  password: '',
+  passwordCheck: '',
+  nickname: '',
+  userName: '',
+  phoneNumber: '',
+};
+
+const STEPS = [
+  { name: '로그인 정보', fields: ['email', 'password', 'passwordCheck'] },
+  { name: '프로필', fields: ['nickname', 'userName', 'phoneNumber'] },
+];
+
+// 서버에 중복 여부를 물어보는 항목
+const UNIQUE_FIELDS = { email: '이메일', nickname: '닉네임' };
 
 const Join = () => {
-  // 기본 요청 url
-  const REQUEST_URI = API_BASE_URL + USER;
+  const navigate = useNavigate();
 
-  // 리다이렉트 사용하기
-  const redirection = useNavigate();
+  const [step, setStep] = useState(0);
+  const [values, setValues] = useState(INITIAL_VALUES);
+  const [errors, setErrors] = useState({});
+  const [available, setAvailable] = useState({}); // 중복이 아니라고 확인된 값
+  const [photo, setPhoto] = useState(null); // { file, previewUrl }
+  const [submitting, setSubmitting] = useState(false);
 
-  // file태그 추출하기
-  const $fileTag = useRef();
+  const inputs = useRef({});
+  const headingRef = useRef(null);
+  const fileRef = useRef(null);
+  const focusAfterStep = useRef(null);
+  const duplicateChecks = useRef({}); // 같은 값을 두 번 물어보지 않도록 결과를 보관
 
-  // 이미지파일 상태관리
-  const [imgFile, setImgFile] = useState(null);
+  // 중복 확인 응답이 늦게 왔을 때 그 사이 값이 바뀌었는지 비교한다
+  const latestValues = useRef(values);
+  latestValues.current = values;
 
-  // 리듀서 함수 등록
-  const [state, dispatch] = useReducer(joinReducer, initialState);
+  const setError = (key, message) =>
+    setErrors((prev) => ({ ...prev, [key]: message }));
 
-  const { userValue, message, correct } = state;
-
-  const updateState = (key, inputValue, msg, flag) => {
-    key !== 'passwordCheck' &&
-      dispatch({
-        type: 'SET_USER_VALUE',
-        key,
-        value: inputValue,
-      });
-
-    dispatch({
-      type: 'SET_MESSAGE',
-      key,
-      value: msg,
-    });
-
-    dispatch({
-      type: 'SET_CORRECT',
-      key,
-      value: flag,
-    });
-  };
-
-  const debounceUpdateState = useCallback(
-    debounce((key, inputValue, msg, flag) => {
-      console.log('debounce called! key: ', key);
-      updateState(key, inputValue, msg, flag);
-    }, 500),
-    []
-  );
-
-  const fetchDuplicateCheck = async (target, value) => {
-    let targetName = '';
-    if (target === 'nickname') {
-      targetName = '닉네임';
-    } else if (target === 'email') {
-      targetName = '이메일';
+  // 단계가 바뀌면 새 화면의 제목(또는 고쳐야 할 입력칸)으로 초점을 옮긴다
+  useEffect(() => {
+    if (focusAfterStep.current) {
+      const target = inputs.current[focusAfterStep.current];
+      (target ?? headingRef.current)?.focus();
+      focusAfterStep.current = null;
     }
+  }, [step]);
 
-    let msg = '';
-    let flag = false;
-
-    // 닉네임에 쓸 수 있는 #이 URL에서 잘리지 않도록 params로 넘겨 인코딩한다
-    const res = await axios.get(`${REQUEST_URI}/check`, {
-      params: { value, target },
-    });
-    if (res.data) {
-      msg = `중복된 ${targetName}입니다.`;
-    } else {
-      msg = `사용 가능한 ${targetName}입니다.`;
-      flag = true;
-    }
-
-    debounceUpdateState(target, value, msg, flag);
-  };
-
-  const idCheckHandler = (e) => {
-    const inputValue = e.target.value;
-    const target = e.target.id;
-    const idRegex = /^[가-힣a-zA-Z][가-힣a-zA-Z0-9!@#_]{4,9}$/;
-
-    let msg;
-    const flag = false;
-
-    if (!inputValue) {
-      msg = '닉네임 필수입니다.';
-    } else if (!idRegex.test(inputValue)) {
-      msg =
-        '한글 또는 영어로 시작하고 숫자와 특수문자(!@#)을 조합하여 (5~10)글자를 작성해주세요.';
-    } else {
-      fetchDuplicateCheck(target, inputValue);
-      return;
-    }
-    debounceUpdateState('nickname', inputValue, msg, flag);
-  };
-
-  // 이메일 입력창 검증
-  const emailCheckHandler = (e) => {
-    const inputValue = e.target.value;
-    const target = e.target.id;
-
-    let msg;
-    const flag = false;
-
-    const emailRegex = /^[A-Za-z0-9_.-]+@[A-Za-z0-9-]+\.[A-Za-z0-9-]+/;
-    if (!inputValue) {
-      msg = '이메일은 필수입니다.';
-    } else if (!emailRegex.test(inputValue)) {
-      msg = '올바른 이메일 형식이 아닙니다.';
-    } else {
-      fetchDuplicateCheck(target, inputValue);
-      return;
-    }
-
-    debounceUpdateState('email', inputValue, msg, flag);
-  };
-
-  // 비밀번호 입력란
-  const passwordHandler = (e) => {
-    const inputValue = e.target.value;
-
-    // 비밀번호 입력창이 변하면 비밀번호 확인란을 비워준다.
-    document.getElementById('confirmPassword').value = '';
-    updateState('passwordCheck', '', '', false);
-
-    let msg;
-    let flag = false;
-    const pwRegex =
-      /^(?=.*[A-Za-z])(?=.*\d)(?=.*[$@$!%*#?&])[A-Za-z\d$@$!%*#?&]{8,20}$/;
-
-    if (!inputValue) {
-      msg = '비밀번호는 필수입니다.';
-    } else if (!pwRegex.test(inputValue)) {
-      msg = '8글자 이상의 영문, 숫자, 특수문자를 포함해 주세요.';
-    } else {
-      msg = '사용 가능한 비밀번호입니다.';
-      flag = true;
-    }
-
-    debounceUpdateState('password', inputValue, msg, flag);
-  };
-
-  const pwCheckHandler = () => {
-    const inputValue = document.getElementById('confirmPassword').value;
-    let msg;
-    let flag = false;
-
-    if (!inputValue) {
-      msg = '비밀번호 확인란은 필수입니다.';
-    } else if (userValue.password !== inputValue) {
-      msg = '비밀번호가 일치하지 않습니다.';
-    } else {
-      msg = '사용 가능한 비밀번호 입니다.';
-      flag = true;
-    }
-
-    debounceUpdateState('passwordCheck', inputValue, msg, flag);
-  };
-
-  const nameHandler = (e) => {
-    console.log('nameHandler 리듀서 함수가 동작함');
-    const inputValue = e.target.value;
-    const nameRegex = /^[가-힣]{2,5}$/;
-
-    let msg;
-    let flag = false;
-
-    if (!inputValue) {
-      msg = '유저 이름은 필수입니다.';
-    } else if (!nameRegex.test(inputValue)) {
-      msg = '2~5글자 사이의 한글로 작성 해주세요.';
-    } else {
-      msg = '사용 가능한 이름입니다.';
-      flag = true;
-    }
-
-    debounceUpdateState('userName', inputValue, msg, flag);
-  };
-
-  const phoneNumHandler = (e) => {
-    const inputValue = e.target.value;
-    let msg;
-    let flag = false;
-
-    // 정규 표현식 01로 시작,
-    const phoneRegex = /^01[016789]\d{3,4}\d{4}$/;
-
-    // 입력 받은 번호에서 숫자만 남기기
-    const number = inputValue.replace(/\D/g, '');
-    // 포맷함수 호출
-    e.target.value = formatNumber(number);
-
-    if (!inputValue) {
-      msg = '휴대폰 번호를 입력해 주세요.';
-    } else if (!phoneRegex.test(number)) {
-      msg = '휴대폰 번호를 정확히 입력해 주세요.';
-    } else {
-      msg = '';
-      flag = true;
-    }
-    updateState('phoneNumber', number, msg, flag);
-  };
-
-  // 휴대폰 번호 형식 포맷 하기
-  const formatNumber = (number) => {
-    if (number.length <= 3) {
-      return number;
-    } else if (number.length <= 7) {
-      return `${number.slice(0, 3)}-${number.slice(3)}`;
-    } else if (number.length <= 10) {
-      return `${number.slice(0, 3)}-${number.slice(3, 6)}-${number.slice(6)}`;
-    } else {
-      return `${number.slice(0, 3)}-${number.slice(3, 7)}-${number.slice(7)}`;
-    }
-  };
-
-  const isValid = () => {
-    for (const key in correct) {
-      console.log('key', key);
-      if (!correct[key]) {
-        return false;
+  useEffect(() => {
+    return () => {
+      if (photo) {
+        URL.revokeObjectURL(photo.previewUrl);
       }
-    }
-    return true;
+    };
+  }, [photo]);
+
+  const moveToStep = (next, focusKey = 'heading') => {
+    focusAfterStep.current = focusKey;
+    setStep(next);
   };
 
-  const uploadProfileIfExists = async () => {
-    const file = $fileTag.current?.files?.[0];
-    if (!file) {
-      return null;
+  // 중복이면 안내 문구를, 아니면 빈 문자열을 돌려준다
+  const checkDuplicate = (key, value) => {
+    const previous = duplicateChecks.current[key];
+    if (previous?.value === value) {
+      return previous.result;
     }
 
+    const request = async () => {
+      try {
+        // 닉네임에 쓸 수 있는 #이 URL에서 잘리지 않도록 params로 넘겨 인코딩한다
+        const res = await axios.get(`${REQUEST_URI}/check`, {
+          params: { value, target: key },
+        });
+        if (res.data) {
+          return `이미 사용 중인 ${UNIQUE_FIELDS[key]}입니다.`;
+        }
+        setAvailable((prev) => ({ ...prev, [key]: value }));
+        return '';
+      } catch {
+        delete duplicateChecks.current[key]; // 다음에 다시 물어본다
+        return '중복 확인을 하지 못했습니다. 잠시 후 다시 시도해 주세요.';
+      }
+    };
+
+    const result = request();
+    duplicateChecks.current[key] = { value, result };
+    return result;
+  };
+
+  const findError = async (key) =>
+    validateField(key, values) ||
+    (UNIQUE_FIELDS[key] ? checkDuplicate(key, values[key]) : '');
+
+  const changeHandler = (key) => (e) => {
+    const value =
+      key === 'phoneNumber' ? formatPhone(e.target.value) : e.target.value;
+    const next = { ...values, [key]: value };
+    setValues(next);
+
+    // 입력하는 동안에는 이미 보이는 오류만 갱신한다
+    setErrors((prev) => ({
+      ...prev,
+      form: '',
+      [key]: prev[key] ? validateField(key, next) : '',
+      ...(key === 'password' &&
+        prev.passwordCheck && {
+          passwordCheck: validateField('passwordCheck', next),
+        }),
+    }));
+  };
+
+  const blurHandler = (key) => async () => {
+    const value = values[key];
+    if (!value) {
+      return; // 빈 칸은 다음 단계로 넘어갈 때 알려준다
+    }
+    if (key === 'password' && values.passwordCheck) {
+      setError('passwordCheck', validateField('passwordCheck', values));
+    }
+    const message = await findError(key);
+    if (latestValues.current[key] === value) {
+      setError(key, message);
+    }
+  };
+
+  const photoHandler = (e) => {
+    const file = e.target.files[0];
+    e.target.value = ''; // 같은 파일을 다시 고를 수 있게 비운다
+    if (!file) {
+      return;
+    }
+    const message = validatePhoto(file);
+    setError('photo', message);
+    if (!message) {
+      setPhoto({ file, previewUrl: URL.createObjectURL(file) });
+    }
+  };
+
+  const removePhoto = () => {
+    setPhoto(null);
+    setError('photo', '');
+  };
+
+  const uploadPhoto = async ({ file }) => {
     const { uploadUrl, fileKey } = await uploadApi.getProfilePresigned({
       fileName: file.name,
       contentType: file.type,
       fileSize: file.size,
     });
-
-    await uploadApi.putToS3({ uploadUrl, file });
-
+    try {
+      await uploadApi.putToS3({ uploadUrl, file });
+    } catch (error) {
+      // S3의 XML 응답이 화면에 나오지 않도록 원인만 남긴다
+      throw new Error('프로필 사진 S3 업로드 실패', { cause: error });
+    }
     return fileKey;
   };
 
-  const fetchSignupPost = async () => {
-    try {
-      let fileKey = null;
+  const showSignupError = (error) => {
+    const { status, data } = error.response ?? {};
+    const reason = typeof data === 'string' ? data : data?.message;
 
-      if ($fileTag.current?.files?.length > 0) {
-        fileKey = await uploadProfileIfExists();
+    // 중복 확인을 통과한 뒤 다른 사람이 먼저 가입한 경우
+    const takenKey = Object.keys(UNIQUE_FIELDS).find((key) =>
+      reason?.includes(`중복된 ${UNIQUE_FIELDS[key]}`)
+    );
+    if (status === 400 && takenKey) {
+      delete duplicateChecks.current[takenKey];
+      setAvailable((prev) => ({ ...prev, [takenKey]: null }));
+      setError(takenKey, `이미 사용 중인 ${UNIQUE_FIELDS[takenKey]}입니다.`);
+      const target = STEPS.findIndex(({ fields }) => fields.includes(takenKey));
+      if (target === step) {
+        inputs.current[takenKey]?.focus();
+      } else {
+        moveToStep(target, takenKey);
       }
-
-      const payload = {
-        ...userValue,
-        profileImageKey: fileKey,
-      };
-
-      const res = await axios.post(REQUEST_URI, payload, {
-        headers: { 'Content-Type': 'application/json' },
-        withCredentials: true,
-      });
-
-      console.log('회원가입 요청');
-
-      alert(`${res.data.userName}님 회원가입에 성공 하셨습니다.`);
-    } catch (error) {
-      alert(error?.response?.data || '회원가입 실패');
-      throw error;
-    }
-  };
-
-  // 회원가입 버튼 클릭 이벤트
-  const joinButtonClickHandler = async (e) => {
-    e.preventDefault();
-
-    if (!isValid()) {
-      alert('회원 정보를 정확히 입력해주세요.');
       return;
     }
 
+    setError(
+      'form',
+      status === 400 && reason
+        ? reason
+        : '가입하지 못했습니다. 잠시 후 다시 시도해 주세요.'
+    );
+  };
+
+  const signup = async () => {
+    let profileImageKey = null;
+    if (photo) {
+      try {
+        profileImageKey = await uploadPhoto(photo);
+      } catch (error) {
+        console.error('프로필 사진 업로드 실패:', error);
+        setError('photo', getUploadErrorMessage(error));
+        return;
+      }
+    }
+
+    const { email, password, nickname, userName, phoneNumber } = values;
     try {
-      await fetchSignupPost();
-      redirection('/login');
-    } catch {
-      console.log('회원가입 실패');
+      await axios.post(
+        REQUEST_URI,
+        {
+          email,
+          password,
+          nickname,
+          userName,
+          phoneNumber: toDigits(phoneNumber),
+          profileImageKey,
+        },
+        { withCredentials: true }
+      );
+      navigate('/login', { state: { joinedEmail: email } });
+    } catch (error) {
+      showSignupError(error);
     }
   };
 
-  // 이미지를 추가하면 썸네일을 보여주는 핸들러
-  const showThumbnailHandler = () => {
-    // 첨부파일 정보
-    const file = $fileTag.current.files[0];
-
-    // 첨부한 파일 이름을 얻은 후 확장자만 추출. (소문자로 일괄 변경)
-    const fileExt = file.name.slice(file.name.indexOf('.') + 1).toLowerCase();
-
-    if (
-      fileExt !== 'jpg' &&
-      fileExt !== 'png' &&
-      fileExt !== 'jpeg' &&
-      fileExt !== 'gif'
-    ) {
-      alert('(이미지 파일(jpg, png, jpeg, gif)만 등록이 가능합니다.');
-
-      // 형식이 맞지 않는 파일을 첨부했다면, input의 상태도 원래대로 돌려놓아야 한다.
-      // 그렇지 않으면 잘못된 파일을 input 태그가 여전히 기어하게 됨 -> 서버요청 시 에러 유발!
-      $fileTag.current.value = '';
+  const submitHandler = async (e) => {
+    e.preventDefault();
+    if (submitting) {
       return;
     }
 
-    const reader = new FileReader();
-    reader.readAsDataURL(file);
+    setSubmitting(true);
+    try {
+      const { fields } = STEPS[step];
+      const messages = await Promise.all(fields.map(findError));
+      setErrors((prev) => ({
+        ...prev,
+        form: '',
+        ...Object.fromEntries(fields.map((key, i) => [key, messages[i]])),
+      }));
 
-    reader.onloadend = () => {
-      setImgFile(reader.result);
-    };
+      const firstInvalid = fields.find((_, i) => messages[i]);
+      if (firstInvalid) {
+        inputs.current[firstInvalid]?.focus();
+      } else if (step < STEPS.length - 1) {
+        moveToStep(step + 1);
+      } else {
+        await signup();
+      }
+    } finally {
+      setSubmitting(false);
+    }
   };
+
+  const fieldProps = (key) => ({
+    id: key,
+    ref: (element) => {
+      inputs.current[key] = element;
+    },
+    value: values[key],
+    onChange: changeHandler(key),
+    onBlur: blurHandler(key),
+    error: errors[key],
+    success:
+      UNIQUE_FIELDS[key] && values[key] && available[key] === values[key]
+        ? `사용할 수 있는 ${UNIQUE_FIELDS[key]}입니다.`
+        : '',
+  });
 
   return (
-    <div className="signup-container">
-      <div className="signup-box">
-        <h1 className="signup-title">회원가입</h1>
-        <form className="signup-form" noValidate>
-          <div className="input-group">
-            <label htmlFor="email" className="input-label">
-              이메일
-            </label>
-            <input
-              type="email"
-              id="email"
-              className="input-field"
-              placeholder="이메일을 입력하세요"
-              onChange={emailCheckHandler}
-            />
-            <span style={correct.email ? { color: 'green' } : { color: 'red' }}>
-              {message.email}
-            </span>
-          </div>
-          <div className="input-group">
-            <label htmlFor="nickname" className="input-label">
-              닉네임
-            </label>
-            <input
-              type="text"
-              id="nickname"
-              className="input-field"
-              placeholder="아이디를 입력하세요"
-              onChange={idCheckHandler}
-            />
-            <span
-              style={correct.nickname ? { color: 'green' } : { color: 'red' }}
-            >
-              {message.nickname}
-            </span>
-          </div>
-          <div className="input-group">
-            <label htmlFor="password" className="input-label">
-              비밀번호
-            </label>
-            <input
-              type="password"
-              id="password"
-              className="input-field"
-              placeholder="비밀번호를 입력하세요"
-              onChange={passwordHandler}
-            />
-            <span
-              style={correct.password ? { color: 'green' } : { color: 'red' }}
-            >
-              {message.password}
-            </span>
-          </div>
-          <div className="input-group">
-            <label htmlFor="confirmPassword" className="input-label">
-              비밀번호 확인
-            </label>
-            <input
-              type="password"
-              id="confirmPassword"
-              className="input-field"
-              placeholder="비밀번호를 다시 입력하세요"
-              onChange={pwCheckHandler}
-            />
-            <span
-              style={
-                correct.passwordCheck ? { color: 'green' } : { color: 'red' }
-              }
-            >
-              {message.passwordCheck}
-            </span>
-          </div>
-          <div className="input-group">
-            <label htmlFor="name" className="input-label">
-              이름
-            </label>
-            <input
-              type="text"
-              id="name"
-              className="input-field"
-              placeholder="이름을 입력하세요"
-              onChange={nameHandler}
-            />
-            <span
-              style={correct.userName ? { color: 'green' } : { color: 'red' }}
-            >
-              {message.userName}
-            </span>
-          </div>
-
-          <div className="input-group">
-            <label htmlFor="phone" className="input-label">
-              휴대폰 번호
-            </label>
-            <input
-              type="tel"
-              id="phone"
-              className="input-field"
-              placeholder="-을 제외한 숫자만 입력하세요"
-              maxLength={13}
-              onChange={phoneNumHandler}
-            />
-            <span
-              style={
-                correct.phoneNumber ? { color: 'green' } : { color: 'red' }
-              }
-            >
-              {message.phoneNumber}
-            </span>
-          </div>
-          <div className="input-group">
-            <div className="profile-container">
-              <div
-                className="profile-preview"
-                onClick={() => $fileTag.current.click()}
-              >
-                <img src={imgFile || addboard1} alt="프로필 이미지" />
-              </div>
-              <label
-                htmlFor="profileImage"
-                className="input-label profile-label"
-              >
-                프로필 사진 추가
-              </label>
-              <div className="profile-upload">
-                <input
-                  type="file"
-                  id="profileImage"
-                  className="input-file"
-                  accept="image/*"
-                  ref={$fileTag}
-                  onChange={showThumbnailHandler}
-                />
-              </div>
-            </div>
-          </div>
-          <button
-            type="submit"
-            className="signup-button"
-            onClick={joinButtonClickHandler}
-          >
-            가입하기
-          </button>
-        </form>
+    <AuthLayout>
+      <div className="auth-step">
+        <div className="auth-step__bar" aria-hidden="true">
+          {STEPS.map(({ name }, i) => (
+            <span key={name} className={i <= step ? 'is-done' : ''} />
+          ))}
+        </div>
+        {`${STEPS.length}단계 중 ${step + 1}단계, ${STEPS[step].name}`}
       </div>
-    </div>
+      <h1 ref={headingRef} tabIndex={-1}>
+        회원가입
+      </h1>
+
+      <form className="auth__form" onSubmit={submitHandler} noValidate>
+        {step === 0 && (
+          <>
+            <AuthField
+              {...fieldProps('email')}
+              label="이메일"
+              type="email"
+              autoComplete="email"
+            />
+            <AuthField
+              {...fieldProps('password')}
+              label="비밀번호"
+              type="password"
+              autoComplete="new-password"
+              hint={
+                <ul className="auth-rules">
+                  {PASSWORD_RULES.map(({ label, test }) => (
+                    <li
+                      key={label}
+                      className={test(values.password) ? 'is-met' : ''}
+                    >
+                      {label}
+                    </li>
+                  ))}
+                </ul>
+              }
+            />
+            <AuthField
+              {...fieldProps('passwordCheck')}
+              label="비밀번호 확인"
+              type="password"
+              autoComplete="new-password"
+            />
+            <button type="submit" className="auth-button" disabled={submitting}>
+              {submitting ? '확인 중' : '다음'}
+            </button>
+          </>
+        )}
+
+        {step === 1 && (
+          <>
+            <div className="auth-photo">
+              <div className="auth-photo__preview">
+                {photo ? (
+                  <img src={photo.previewUrl} alt="선택한 프로필 사진" />
+                ) : (
+                  <span aria-hidden="true">사진</span>
+                )}
+              </div>
+              <div className="auth-photo__info">
+                <div className="auth-photo__buttons">
+                  <button
+                    type="button"
+                    className="auth-button auth-button--line auth-button--small"
+                    onClick={() => fileRef.current.click()}
+                  >
+                    {photo ? '사진 바꾸기' : '사진 선택'}
+                  </button>
+                  {photo && (
+                    <button
+                      type="button"
+                      className="auth-button auth-button--line auth-button--small"
+                      onClick={removePhoto}
+                    >
+                      삭제
+                    </button>
+                  )}
+                </div>
+                {errors.photo ? (
+                  <p className="auth-error" role="alert">
+                    {errors.photo}
+                  </p>
+                ) : (
+                  <p className="auth-field__hint">
+                    선택 사항입니다. jpg, png, gif 5MB까지
+                  </p>
+                )}
+              </div>
+              <input
+                ref={fileRef}
+                type="file"
+                accept="image/jpeg,image/png,image/gif"
+                aria-label="프로필 사진"
+                hidden
+                onChange={photoHandler}
+              />
+            </div>
+            <AuthField
+              {...fieldProps('nickname')}
+              label="닉네임"
+              autoComplete="nickname"
+              maxLength={10}
+              hint="한글이나 영문으로 시작하는 5~10자"
+            />
+            <AuthField
+              {...fieldProps('userName')}
+              label="이름"
+              autoComplete="name"
+            />
+            <AuthField
+              {...fieldProps('phoneNumber')}
+              label="휴대폰 번호"
+              type="tel"
+              inputMode="numeric"
+              autoComplete="tel-national"
+              placeholder="010-0000-0000"
+              maxLength={13}
+            />
+            <p className="auth-error" role="alert">
+              {errors.form}
+            </p>
+            <div className="auth__actions">
+              <button
+                type="button"
+                className="auth-button auth-button--line"
+                disabled={submitting}
+                onClick={() => moveToStep(0)}
+              >
+                이전
+              </button>
+              <button
+                type="submit"
+                className="auth-button"
+                disabled={submitting}
+              >
+                {submitting ? '가입 중' : '가입하기'}
+              </button>
+            </div>
+          </>
+        )}
+      </form>
+
+      {step === 0 && (
+        <p className="auth__switch">
+          이미 회원이신가요? <Link to="/login">로그인</Link>
+        </p>
+      )}
+    </AuthLayout>
   );
 };
 

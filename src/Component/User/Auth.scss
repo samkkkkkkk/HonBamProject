@@ -1,0 +1,327 @@
+// 로그인, 회원가입 공통 스타일. 색은 index.css의 --hb-* 변수를 쓴다.
+.auth {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 560px;
+  min-height: calc(100vh - var(--hb-nav-height));
+  color: var(--hb-text);
+  font-size: 15px;
+  line-height: 1.6;
+
+  h1 {
+    font-size: 28px;
+    line-height: 1.3;
+  }
+
+  a:focus-visible,
+  button:focus-visible {
+    outline: 2px solid var(--hb-accent);
+    outline-offset: 2px;
+  }
+
+  h1:focus {
+    outline: none;
+  }
+}
+
+.auth__photo {
+  background: url(../../assets/auth-martini.jpg) center 62% / cover no-repeat;
+}
+
+.auth__body {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  padding: 40px 32px;
+}
+
+.auth__content {
+  display: grid;
+  gap: 24px;
+  width: 100%;
+  max-width: 400px;
+}
+
+.auth__form {
+  display: grid;
+  gap: 20px;
+}
+
+.auth__switch {
+  color: var(--hb-muted);
+  font-size: 14px;
+  text-align: center;
+
+  a {
+    display: inline-block;
+    padding: 6px;
+    color: var(--hb-text);
+    font-weight: 500;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
+.auth__notice {
+  padding: 12px 14px;
+  border-radius: var(--hb-radius);
+  background: var(--hb-surface);
+  color: var(--hb-ok);
+}
+
+.auth-error,
+.auth-success {
+  font-size: 13px;
+
+  &:empty {
+    display: none;
+  }
+}
+
+.auth-error {
+  color: var(--hb-danger);
+}
+
+.auth-success {
+  color: var(--hb-ok);
+}
+
+// 입력 항목
+.auth-field {
+  display: grid;
+  gap: 6px;
+
+  label {
+    font-size: 14px;
+    font-weight: 500;
+  }
+
+  input {
+    width: 100%;
+    height: 48px;
+    padding: 0 14px;
+    border: 1px solid var(--hb-line-strong);
+    border-radius: var(--hb-radius);
+    background: var(--hb-surface);
+    color: var(--hb-text);
+    font-size: 16px; // 16px보다 작으면 iOS에서 입력할 때 화면이 확대된다
+
+    &::placeholder {
+      color: var(--hb-muted);
+    }
+
+    &[aria-invalid='true'] {
+      border-color: var(--hb-danger);
+    }
+
+    &:focus {
+      border-color: transparent;
+      outline: 2px solid var(--hb-accent);
+      outline-offset: -1px;
+    }
+
+    // 브라우저 자동 완성의 밝은 배경을 덮는다
+    &:-webkit-autofill {
+      -webkit-text-fill-color: var(--hb-text);
+      box-shadow: inset 0 0 0 100px var(--hb-surface);
+      caret-color: var(--hb-text);
+    }
+  }
+
+  .auth-field__password {
+    padding-right: 72px;
+  }
+}
+
+.auth-field__control {
+  position: relative;
+}
+
+.auth-field__toggle {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  height: 40px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--hb-muted);
+  font-size: 13px;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--hb-text);
+  }
+}
+
+.auth-field__hint {
+  color: var(--hb-muted);
+  font-size: 13px;
+}
+
+// 버튼
+.auth-button {
+  height: 50px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: var(--hb-radius);
+  background: var(--hb-accent);
+  color: var(--hb-on-accent);
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background: var(--hb-accent-hover);
+  }
+}
+
+.auth-button--line {
+  border: 1px solid var(--hb-line-strong);
+  background: none;
+  color: var(--hb-text);
+  font-weight: 500;
+
+  &:hover:not(:disabled) {
+    background: var(--hb-surface-2);
+  }
+}
+
+.auth-button--small {
+  height: 40px;
+  font-size: 14px;
+}
+
+.auth__actions {
+  display: grid;
+  grid-template-columns: 110px 1fr;
+  gap: 10px;
+}
+
+// 소셜 로그인
+.auth-social {
+  display: grid;
+  gap: 10px;
+  padding-top: 24px;
+  border-top: 1px solid var(--hb-line);
+
+  a {
+    position: relative;
+    display: grid;
+    place-items: center;
+    height: 50px;
+    border-radius: var(--hb-radius);
+    font-weight: 500;
+  }
+
+  svg {
+    position: absolute;
+    top: 50%;
+    left: 18px;
+    transform: translateY(-50%);
+  }
+}
+
+.auth-social__naver {
+  background: #03c75a;
+  color: #ffffff;
+}
+
+.auth-social__kakao {
+  background: #fee500;
+  color: #191600;
+}
+
+// 회원가입 단계
+.auth-step {
+  display: grid;
+  gap: 10px;
+  color: var(--hb-muted);
+  font-size: 14px;
+}
+
+.auth-step__bar {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+
+  span {
+    height: 3px;
+    border-radius: 2px;
+    background: var(--hb-line);
+  }
+
+  .is-done {
+    background: var(--hb-accent);
+  }
+}
+
+.auth-rules {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  list-style: none;
+
+  li::before {
+    content: '○ ';
+  }
+
+  .is-met {
+    color: var(--hb-ok);
+
+    &::before {
+      content: '✓ ';
+    }
+  }
+}
+
+.auth-photo {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.auth-photo__preview {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--hb-surface-2);
+  color: var(--hb-muted);
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+}
+
+.auth-photo__info {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+
+.auth-photo__buttons {
+  display: flex;
+  gap: 8px;
+}
+
+@media (max-width: 900px) {
+  .auth {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+  }
+
+  .auth__photo {
+    height: 160px;
+    background-position: center 50%;
+  }
+
+  .auth__body {
+    padding: 32px 20px 48px;
+  }
+}
