@@ -1,6 +1,7 @@
 // src/api/chat.js
 import apiClient from '@/config/axiosConfig';
 import { CHAT } from '@/config/host-config';
+import { getErrorMessage } from '@/util/errorMessage';
 
 export const chatApi = {
   // 내가 속한 채팅방 목록
@@ -40,7 +41,7 @@ export const chatApi = {
     } catch (error) {
       return {
         success: false,
-        message: error.response?.data?.message || '채팅방 생성 실패',
+        message: getErrorMessage(error, '채팅방을 만들지 못했습니다.'),
       };
     }
   },
@@ -57,6 +58,21 @@ export const chatApi = {
     }
   },
 
+  // 초대할 사람 찾기. 검색어가 없으면 내가 팔로우하는 사람을 돌려준다.
+  findInvitees: async (keyword, roomUuid) => {
+    try {
+      const res = await apiClient.get(`${CHAT}/rooms/invitees`, {
+        params: { keyword, roomUuid },
+      });
+      return { success: true, data: res.data };
+    } catch (error) {
+      return {
+        success: false,
+        message: getErrorMessage(error, '목록을 불러오지 못했습니다.'),
+      };
+    }
+  },
+
   // 특정 방에 사용자 초대
   inviteUsers: async (roomUuid, targetUserIds) => {
     try {
@@ -65,14 +81,19 @@ export const chatApi = {
       });
       return { success: true, data: res.data };
     } catch (error) {
-      return { success: false, message: '초대 실패' };
+      return {
+        success: false,
+        message: getErrorMessage(error, '초대하지 못했습니다.'),
+      };
     }
   },
 
   // 오픈 채팅방 참가
   joinOpenRoom: async (roomUuid) => {
     try {
-      const res = await apiClient.post(`${CHAT}/rooms/${roomUuid}/join`);
+      const res = await apiClient.post(`${CHAT}/rooms/join`, null, {
+        params: { roomUuid },
+      });
       return { success: true, data: res.data };
     } catch (error) {
       return { success: false, message: '오픈방 참여 실패' };
