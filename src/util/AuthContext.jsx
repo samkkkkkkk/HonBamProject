@@ -55,7 +55,11 @@ export const AuthContextProvider = ({ children }) => {
         setIsLoggedIn(true);
         return { success: true };
       } else {
-        return { success: false, message: result.message };
+        return {
+          success: false,
+          message: result.message,
+          status: result.status,
+        };
       }
     } catch (error) {
       console.error('Login failed:', error.message);

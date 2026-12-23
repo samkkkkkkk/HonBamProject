@@ -1,9 +1,9 @@
 .chat-input {
   display: flex;
   align-items: flex-end;
-  border-top: 1px solid #ccc;
-  background: #fff;;
-  padding: 8px;
+  border-top: 1px solid var(--hb-line);
+  background: var(--hb-surface);
+  padding: 12px;
   gap: 8px;
 }
 
@@ -16,16 +16,17 @@
   outline: none;
   line-height: 1.4;
   border-radius: 6px;
-  background: #f9f9f9;
+  background: var(--hb-surface-2);
+  color: var(--hb-text);
   max-height: 120px;
   overflow-y: auto;
   transition: height 0.1s ease-in-out;
 }
 
 .chat-input button {
-  margin-left: 8px;
-  padding: 8px 16px;
-  background: #fdd835;
+  padding: 10px 16px;
+  background: var(--hb-accent);
+  color: var(--hb-on-accent);
   border: none;
   border-radius: 6px;
   cursor: pointer;
@@ -34,5 +35,5 @@
 }
 
 .chat-input button:hover {
-  background: #fbc02d;
+  background: var(--hb-accent-hover);
 }

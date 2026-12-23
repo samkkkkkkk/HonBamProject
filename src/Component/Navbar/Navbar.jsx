@@ -4,7 +4,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faBars } from '@fortawesome/free-solid-svg-icons';
 import AuthContext from '@/util/AuthContext';
 import UserContext from '@/util/UserContext';
-import { Link, redirect, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { userAPI } from '@/api/user';
 
 export const Navbar = () => {
@@ -29,6 +29,10 @@ export const Navbar = () => {
   // UI state
   const [showLinks, setShowLinks] = useState(false);
   const handleToggleClick = () => setShowLinks((prev) => !prev);
+
+  // 메뉴에서 다른 화면으로 이동하면 펼친 메뉴를 닫는다
+  const { pathname } = useLocation();
+  useEffect(() => setShowLinks(false), [pathname]);
 
   // Context
   const { isLoggedIn, onLogout } = useContext(AuthContext);

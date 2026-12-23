@@ -36,6 +36,7 @@ const ChatContext = createContext();
 export const ChatProvider = ({ children }) => {
   // === 기본 상태 ===
   const [rooms, setRooms] = useState([]);
+  const [roomsLoaded, setRoomsLoaded] = useState(false);
   const [openRooms, setOpenRooms] = useState([]);
   const [currentRoom, setCurrentRoom] = useState(null);
   const [messages, setMessagesState] = useState([]);
@@ -72,14 +73,16 @@ export const ChatProvider = ({ children }) => {
   // === 방 목록 불러오기 ===
   const fetchRooms = async () => {
     if (!isLoggedIn) {
-      return;
+      return [];
     }
     const res = await chatApi.roomList();
-    if (res.success) {
-      setRooms(res.data);
-    } else {
+    if (!res.success) {
       console.error('[ChatContext] 방 목록 로드 실패:', res.message);
+      return [];
     }
+    setRooms(res.data);
+    setRoomsLoaded(true);
+    return res.data;
   };
 
   useEffect(() => {
@@ -192,13 +195,17 @@ export const ChatProvider = ({ children }) => {
     }
   };
 
+  // 방을 만들거나 초대하면 이름, 인원, 종류가 바뀌므로 목록에서 최신 정보를 찾아 함께 돌려준다.
+  const refreshRoom = async (roomUuid) =>
+    (await fetchRooms()).find((r) => r.roomUuid === roomUuid);
+
   // === 방 생성 ===
   const createRoom = async (payload) => {
     const res = await chatApi.createRoom(payload);
-    if (res.success) {
-      await fetchRooms();
+    if (!res.success) {
+      return res;
     }
-    return res;
+    return { ...res, room: await refreshRoom(res.data.roomUuid) };
   };
 
   // === 오픈채팅 참여 ===
@@ -212,7 +219,11 @@ export const ChatProvider = ({ children }) => {
 
   // === 유저 초대 ===
   const inviteUsers = async (roomUuid, userIds) => {
-    return chatApi.invite(roomUuid, userIds);
+    const res = await chatApi.inviteUsers(roomUuid, userIds);
+    if (!res.success) {
+      return res;
+    }
+    return { ...res, room: await refreshRoom(roomUuid) };
   };
 
   // === 방 선택 ===
@@ -432,6 +443,7 @@ export const ChatProvider = ({ children }) => {
     <ChatContext.Provider
       value={{
         rooms,
+        roomsLoaded,
         directRooms,
         groupRooms,
         joinedOpenRooms,

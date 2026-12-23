@@ -17,14 +17,14 @@
   margin-bottom: 15px;
 }
 
-label {
+.profile-edit-container label {
   display: block;
   margin-bottom: 5px;
   color: #333;
 }
 
-input[type='text'],
-input[type='password'] {
+.profile-edit-container input[type='text'],
+.profile-edit-container input[type='password'] {
   width: 100%;
   padding: 8px;
   border: 1px solid #ccc;
