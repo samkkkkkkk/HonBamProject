@@ -3,7 +3,7 @@
   display: flex;
   justify-content: center;
   align-items: center;
-  height: calc(100vh - 60px); /* Navbar 제외 */
+  height: calc(100vh - var(--hb-nav-height)); /* Navbar 제외 */
   background-color: #15161a;
 }
 
@@ -11,7 +11,7 @@
 .chat-app-container {
   display: flex;
   width: 1100px;
-  height: calc(100vh - 100px);
+  height: calc(100vh - var(--hb-nav-height) - 40px);
   background-color: #202027;
   border-radius: 12px;
   overflow: hidden;

@@ -19,11 +19,8 @@
   top: 50%;
   transform: translateY(-50%);
 }
-a {
-  text-decoration: none;
-}
 
-form {
+.inquiry_create form {
   margin-bottom: 20px;
 }
 

@@ -1,16 +1,3 @@
-* {
-  padding: 0;
-  margin: 0;
-  box-sizing: border-box;
-  /* 테두리를 기준으로 크기를 정함 */
-  font-family: sans-serif;
-  zoom: 0.99;
-}
-
-body {
-  background-color: #15161a;
-}
-
 .recipe_logo {
   color: #ffffff;
   display: flex;
@@ -196,7 +183,7 @@ body {
   color: #cac7ff;
 }
 
-::placeholder {
+.search_bar__recipe input::placeholder {
   color: #cac7ff;
 }
 
