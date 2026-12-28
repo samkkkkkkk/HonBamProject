@@ -152,9 +152,6 @@ export const Navbar = () => {
           <Link to="/chat">대화하기</Link>
         </li>
         <li>
-          <Link to="/naverSearchHotPlace">추천맛집</Link>
-        </li>
-        <li>
           <Link to="/feed">SNS</Link>
         </li>
         <li>

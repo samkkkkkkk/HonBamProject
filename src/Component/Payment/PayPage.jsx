@@ -131,7 +131,7 @@ const PayPage = () => {
     <main className="pay">
       <header className="pay__header">
         <h1>구독권 결제</h1>
-        <p>구독하는 동안 추천맛집과 레시피를 모두 이용할 수 있습니다.</p>
+        <p>구독하는 동안 레시피를 모두 이용할 수 있습니다.</p>
       </header>
 
       {depositStarted && (

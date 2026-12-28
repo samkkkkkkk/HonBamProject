@@ -75,7 +75,7 @@ export function SuccessPage() {
     <main className="pay-result">
       <div className="pay-result__title">
         <h1>결제가 완료되었습니다</h1>
-        <p>지금부터 추천맛집과 레시피를 모두 이용할 수 있습니다.</p>
+        <p>지금부터 레시피를 모두 이용할 수 있습니다.</p>
       </div>
       <section className="pay-box">
         <dl className="pay-list">

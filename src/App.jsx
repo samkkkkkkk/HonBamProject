@@ -20,7 +20,6 @@ import MapTest from '@/Component/SearchPlace/MapTest';
 import UserContext, { UserContextProvider } from '@/util/UserContext';
 import OAuth2Success from './pages/OAuth2Success';
 import OAuth2Failure from './pages/OAuth2Fail';
-import DaumSearch from './Component/Map/DaumSearch';
 import KakaoMapGuard from './Component/Map/KakaoMapGuard';
 import ChatApp from './Component/Chat/ChatApp';
 import ChatContext, { ChatProvider } from './util/ChatContext';
@@ -62,19 +61,6 @@ function App() {
               <Navbar />
             </div>
             <Routes>
-              <Route
-                path="/naverSearchHotPlace"
-                element={
-                  <ProtectedRoute
-                    element={
-                      <KakaoMapGuard>
-                        <DaumSearch />
-                      </KakaoMapGuard>
-                    }
-                  />
-                }
-              />
-
               <Route path="/mypage" element={<MyPage />} />
               <Route path="/Pay" element={<PayPage />} />
               <Route path="/checkout" element={<CheckoutPage />} />
