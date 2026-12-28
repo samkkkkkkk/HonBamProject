@@ -12,6 +12,28 @@ export const getLastServerMessage = (messages) => {
   return null;
 };
 
+// 다른 사람이 보낸 마지막 메시지
+export const getLastReceivedMessage = (messages, userId) =>
+  messages.findLast(
+    (m) => !isLocalMessage(m) && String(m.senderId) !== String(userId)
+  );
+
+// 다른 사람이 previousMessageId 다음부터 messageId까지 읽었을 때 안 읽은 수를 하나씩 줄인다
+export const applyRead = (
+  messages,
+  { previousMessageId, messageId, readerId }
+) =>
+  messages.map((m) => {
+    const newlyRead =
+      !isLocalMessage(m) &&
+      Number(m.id) > Number(previousMessageId) &&
+      Number(m.id) <= Number(messageId) &&
+      String(m.senderId) !== String(readerId);
+    return newlyRead && m.unReadUserCount > 0
+      ? { ...m, unReadUserCount: m.unReadUserCount - 1 }
+      : m;
+  });
+
 export const revokePreview = (message) => {
   const file = message?.files?.[0];
   if (file?.isLocalPreview && file.fileUrl) {

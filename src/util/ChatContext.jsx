@@ -18,6 +18,7 @@ import {
 import UserContext from './UserContext';
 import AuthContext from './AuthContext';
 import {
+  applyRead,
   getLastServerMessage,
   isLocalMessage,
   loadUnsentMessages,
@@ -56,11 +57,11 @@ export const ChatProvider = ({ children }) => {
   const activeRoomUuid = useRef(null);
   const missedAfterId = useRef(null); // 이 id 이후로 놓친 메시지가 있을 수 있음
   const localSeq = useRef(0);
+  const countRefresh = useRef({ seq: 0, timer: null, pending: false });
 
   const stompInitialized = useRef(false); // 중복 연결 방지
   const { id: userId, nickname, userName } = useContext(UserContext);
   const { isLoggedIn } = useContext(AuthContext);
-  const isFromReadEvent = useRef(false);
 
   // === 필터링된 목록 ===
   const directRooms = useMemo(() => rooms.filter((r) => r.isDirect), [rooms]);
@@ -147,6 +148,42 @@ export const ChatProvider = ({ children }) => {
     if (missedAfterId.current === baseId) {
       missedAfterId.current = null;
     }
+  };
+
+  // === 안 읽은 수 다시 조회 ===
+  // 여러 명이 한꺼번에 읽어도 한 번만 조회하고, 조회하는 동안 또 읽으면 다시 조회한다.
+  const refreshUnreadCounts = () => {
+    const refresh = countRefresh.current;
+    refresh.seq += 1;
+    refresh.pending = true;
+    clearTimeout(refresh.timer);
+
+    const { seq } = refresh;
+    refresh.timer = setTimeout(async () => {
+      const roomUuid = activeRoomUuid.current;
+      const res = await chatApi.getMessagesCursor(
+        roomUuid,
+        null,
+        SYNC_PAGE_SIZE
+      );
+      if (seq !== refresh.seq) {
+        return;
+      }
+      refresh.pending = false;
+      if (!res.success || activeRoomUuid.current !== roomUuid) {
+        return;
+      }
+      const counts = new Map(
+        res.data.map((m) => [Number(m.id), m.unReadUserCount])
+      );
+      setMessages((prev) =>
+        prev.map((m) =>
+          counts.has(Number(m.id))
+            ? { ...m, unReadUserCount: counts.get(Number(m.id)) }
+            : m
+        )
+      );
+    }, 300);
   };
 
   const handleConnected = () => {
@@ -269,39 +306,28 @@ export const ChatProvider = ({ children }) => {
         }
 
         case 'READ_UPDATE': {
-          const { messageId, readerId, unReadUserCount } = event.body;
-          //  본인 읽음은 무시 (루프 차단)
-          if (readerId !== userId) {
-            isFromReadEvent.current = true;
-            setMessages((prev) =>
-              prev.map((m) =>
-                Number(m.id) <= Number(messageId)
-                  ? { ...m, unReadUserCount }
-                  : m
-              )
-            );
-            setTimeout(() => {
-              isFromReadEvent.current = false;
-            }, 300);
-          } else {
+          const { previousMessageId, messageId, readerId } = event.body;
+          if (readerId === userId) {
             setCurrentRoom((prev) =>
               prev && prev.roomUuid === room.roomUuid
                 ? { ...prev, lastReadMessageId: messageId }
                 : prev
             );
+            break;
           }
-          break;
-        }
-
-        case 'ALL_READ': {
-          const { messageId, readerId, unReadUserCount } = event.body;
-          if (readerId !== userId) {
-            setMessages((prev) =>
-              prev.map((m) =>
-                m.id <= messageId ? { ...m, unReadUserCount } : m
-              )
-            );
+          // 처음 읽은 사람은 화면의 안 읽은 수에 포함됐는지 알 수 없고(방금 초대된 경우 등),
+          // 메시지를 조회하는 중이면 이 읽음이 결과에 반영됐는지 알 수 없어 다시 조회한다
+          if (
+            previousMessageId === null ||
+            countRefresh.current.pending ||
+            !getLastServerMessage(messagesRef.current)
+          ) {
+            refreshUnreadCounts();
+            break;
           }
+          setMessages((prev) =>
+            applyRead(prev, { previousMessageId, messageId, readerId })
+          );
           break;
         }
 
@@ -450,7 +476,6 @@ export const ChatProvider = ({ children }) => {
         openRooms,
         currentRoom,
         messages,
-        isFromReadEvent,
         setMessages,
         fetchRooms,
         fetchOpenRooms,

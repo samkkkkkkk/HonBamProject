@@ -4,7 +4,6 @@ import React, {
   useCallback,
   useEffect,
   useLayoutEffect,
-  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -12,18 +11,13 @@ import ChatMessage from './ChatMessage';
 import apiClient from '@/config/axiosConfig';
 import { CHAT } from '@/config/host-config';
 import {
-  getLastServerMessage,
+  getLastReceivedMessage,
   isLocalMessage,
   mergeServerMessages,
 } from '@/util/chatMessages';
 
-const debounce = (fn, delay = 300) => {
-  let timer;
-  return (...args) => {
-    clearTimeout(timer);
-    timer = setTimeout(() => fn(...args), delay);
-  };
-};
+const BOTTOM_GAP = 40; // 맨 아래에서 이만큼 떨어져 있어도 맨 아래로 본다
+const READ_INTERVAL_MS = 500; // 메시지가 연달아 와도 이 간격으로 묶어서 읽음 처리한다
 
 const ChatMessageList = ({ room, currentUserId }) => {
   const {
@@ -38,131 +32,122 @@ const ChatMessageList = ({ room, currentUserId }) => {
   const [cursorId, setCursorId] = useState(null);
   const [hasMore, setHasMore] = useState(true);
   const [isLoadingOlder, setIsLoadingOlder] = useState(false);
-  const [pendingScrollRestore, setPendingScrollRestore] = useState(null);
-  const [isUserScrolling, setIsUserScrolling] = useState(false);
 
   const containerRef = useRef();
+  const contentRef = useRef();
   const loaderRef = useRef();
-  const scrollTimeoutRef = useRef(null);
 
-  const prevMessagesLength = useRef(messages.length);
-  const prevLastMessageId = useRef(null);
-  const messagesRef = useRef(messages);
-
-  const lastReadMessageIdRef = useRef(null);
+  const stickToBottomRef = useRef(true); // 맨 아래를 보고 있는지
+  const heightBeforeOlderRef = useRef(null); // 이전 메시지를 붙이기 직전의 높이
+  const lastMessageIdRef = useRef(null);
   const isMarkingReadRef = useRef(false);
-  const readRequestTimeRef = useRef(0);
 
+  // 비동기 콜백에서 최신 값을 보기 위한 ref
   const roomRef = useRef(room);
-  useEffect(() => {
-    roomRef.current = room;
-  }, [room]);
+  const messagesRef = useRef(messages);
+  roomRef.current = room;
+  messagesRef.current = messages;
 
-  useEffect(() => {
-    messagesRef.current = messages;
-  }, [messages]);
+  // 맨 아래를 실제로 보고 있을 때만 상대방의 마지막 메시지까지 읽음 처리한다
+  const markAsRead = useCallback(async () => {
+    const { roomUuid: targetUuid, lastReadMessageId } = roomRef.current;
+    const lastReceived = getLastReceivedMessage(
+      messagesRef.current,
+      currentUserId
+    );
+    const isVisible =
+      document.visibilityState === 'visible' &&
+      containerRef.current?.clientHeight > 0; // 좁은 화면에서 방 목록을 보는 중이면 0
 
-  const markMessagesAsRead = useMemo(
-    () =>
-      debounce(async (messageId) => {
-        const currentRoom = roomRef.current;
-        if (!messageId || !currentRoom?.roomUuid) {
-          return;
-        }
-
-        const numericId = Number(messageId);
-
-        if (
-          lastReadMessageIdRef.current &&
-          numericId <= Number(lastReadMessageIdRef.current)
-        ) {
-          return;
-        }
-
-        if (isMarkingReadRef.current) {
-          return;
-        }
-
-        const now = Date.now();
-        if (now - readRequestTimeRef.current < 500) {
-          return;
-        }
-
-        isMarkingReadRef.current = true;
-        readRequestTimeRef.current = now;
-
-        try {
-          await apiClient.post(`${CHAT}/rooms/read`, null, {
-            params: { roomUuid: currentRoom.roomUuid, messageId: numericId },
-          });
-
-          lastReadMessageIdRef.current = numericId;
-
-          setCurrentRoom((prev) =>
-            prev && prev.roomUuid === currentRoom.roomUuid
-              ? { ...prev, lastReadMessageId: numericId }
-              : prev
-          );
-        } catch (err) {
-          console.error('읽음 처리 실패', err);
-        } finally {
-          setTimeout(() => {
-            isMarkingReadRef.current = false;
-          }, 1000);
-        }
-      }, 500),
-    [setCurrentRoom]
-  );
-
-  useEffect(() => {
-    const container = containerRef.current;
-    if (!container) {
+    if (
+      isMarkingReadRef.current ||
+      !isVisible ||
+      !stickToBottomRef.current ||
+      !lastReceived ||
+      lastReceived.roomUuid !== targetUuid ||
+      Number(lastReceived.id) <= Number(lastReadMessageId ?? 0)
+    ) {
       return;
     }
 
-    const handleScroll = () => {
-      setIsUserScrolling(true);
-      clearTimeout(scrollTimeoutRef.current);
-      scrollTimeoutRef.current = setTimeout(() => {
-        setIsUserScrolling(false);
-      }, 300);
+    isMarkingReadRef.current = true;
+    let success = false;
+    try {
+      await apiClient.post(`${CHAT}/rooms/read`, null, {
+        params: { roomUuid: targetUuid, messageId: lastReceived.id },
+      });
+      success = true;
+      setCurrentRoom((prev) =>
+        prev && prev.roomUuid === targetUuid
+          ? { ...prev, lastReadMessageId: lastReceived.id }
+          : prev
+      );
+    } catch (err) {
+      console.error('읽음 처리 실패', err);
+    }
+
+    setTimeout(() => {
+      isMarkingReadRef.current = false;
+      // 처리하는 동안 새로 온 메시지가 있으면 이어서 처리한다
+      if (success) {
+        markAsRead();
+      }
+    }, READ_INTERVAL_MS);
+  }, [currentUserId, setCurrentRoom]);
+
+  const handleScroll = () => {
+    const { scrollHeight, scrollTop, clientHeight } = containerRef.current;
+    stickToBottomRef.current =
+      scrollHeight - scrollTop - clientHeight < BOTTOM_GAP;
+    markAsRead();
+  };
+
+  // 메시지가 바뀌면 화면에 그려지기 전에 스크롤 위치를 맞춘다
+  useLayoutEffect(() => {
+    const container = containerRef.current;
+    const lastMessage = messages[messages.length - 1];
+
+    // 실패한 내 메시지가 맨 아래 남아 있을 때는 새로 보낸 것으로 보지 않음
+    const sentByMe =
+      lastMessage &&
+      lastMessage.id !== lastMessageIdRef.current &&
+      String(lastMessage.senderId) === String(currentUserId);
+    lastMessageIdRef.current = lastMessage?.id ?? null;
+
+    if (heightBeforeOlderRef.current !== null) {
+      // 이전 메시지가 위에 붙으면 보고 있던 메시지를 그 자리에 둔다
+      container.scrollTop =
+        container.scrollHeight - heightBeforeOlderRef.current;
+      heightBeforeOlderRef.current = null;
+    } else if (sentByMe || stickToBottomRef.current) {
+      stickToBottomRef.current = true;
+      container.scrollTop = container.scrollHeight;
+    }
+  }, [messages, currentUserId]);
+
+  // 방에 들어오거나 새 메시지가 왔을 때. 메시지가 적어 스크롤이 없는 방도 여기서 처리된다
+  useEffect(() => {
+    markAsRead();
+  }, [messages, markAsRead]);
+
+  // 사진이 늦게 뜨거나 창 크기가 바뀌어도 맨 아래를 유지하고, 화면에 다시 보이면 읽음 처리한다
+  useEffect(() => {
+    const container = containerRef.current;
+    const observer = new ResizeObserver(() => {
+      if (stickToBottomRef.current) {
+        container.scrollTop = container.scrollHeight;
+      }
+      markAsRead();
+    });
+    observer.observe(container);
+    observer.observe(contentRef.current);
+    document.addEventListener('visibilitychange', markAsRead);
+
+    return () => {
+      observer.disconnect();
+      document.removeEventListener('visibilitychange', markAsRead);
     };
-
-    container.addEventListener('scroll', handleScroll);
-    return () => container.removeEventListener('scroll', handleScroll);
-  }, []);
-
-  const handleScroll = useMemo(
-    () =>
-      debounce(() => {
-        const target = containerRef.current;
-        if (!target) {
-          return;
-        }
-
-        const isBottom =
-          Math.abs(
-            target.scrollHeight - target.scrollTop - target.clientHeight
-          ) < 30;
-
-        if (!isBottom) {
-          return;
-        }
-
-        const lastMessage = getLastServerMessage(messagesRef.current);
-
-        if (
-          lastMessage &&
-          lastMessage.senderId !== currentUserId &&
-          Number(lastMessage.id) > Number(lastReadMessageIdRef.current)
-        ) {
-          markMessagesAsRead(lastMessage.id);
-        }
-      }, 300),
-    [currentUserId, markMessagesAsRead]
-  );
-
-  const isInitialLoad = useRef(false);
+  }, [markAsRead]);
 
   // 읽음 처리로 room 객체만 바뀔 때는 다시 불러오지 않도록 roomUuid에만 의존
   useEffect(() => {
@@ -171,10 +156,8 @@ const ChatMessageList = ({ room, currentUserId }) => {
     }
 
     let cancelled = false;
-    isInitialLoad.current = true;
-    lastReadMessageIdRef.current = null;
-    isMarkingReadRef.current = false;
-    readRequestTimeRef.current = 0;
+    stickToBottomRef.current = true;
+    heightBeforeOlderRef.current = null;
 
     setHasMore(true);
     setCursorId(null);
@@ -200,39 +183,22 @@ const ChatMessageList = ({ room, currentUserId }) => {
     };
   }, [roomUuid, currentUserId, setMessages]);
 
-  useLayoutEffect(() => {
-    if (!isInitialLoad.current || messages.length === 0) {
-      return;
-    }
-
-    const container = containerRef.current;
-    if (!container) {
-      return;
-    }
-
-    container.scrollTop = container.scrollHeight;
-    isInitialLoad.current = false;
-  }, [messages.length]);
-
   const loadOlderMessages = useCallback(async () => {
     if (isLoadingOlder || !hasMore || !cursorId) {
       return;
     }
 
     setIsLoadingOlder(true);
-    const container = containerRef.current;
-    if (!container) {
-      return;
-    }
-
-    const before = container.scrollHeight;
 
     try {
       const res = await chatApi.getMessagesCursor(roomUuid, cursorId, 30);
+      if (roomRef.current?.roomUuid !== roomUuid || !containerRef.current) {
+        return; // 조회 중 방이 바뀌거나 화면을 떠남
+      }
       if (res.success && res.data.length > 0) {
         const newMsgs = [...res.data].reverse();
 
-        setPendingScrollRestore(before);
+        heightBeforeOlderRef.current = containerRef.current.scrollHeight;
         setMessages((prev) =>
           mergeServerMessages(prev, newMsgs, currentUserId)
         );
@@ -245,21 +211,6 @@ const ChatMessageList = ({ room, currentUserId }) => {
       setIsLoadingOlder(false);
     }
   }, [cursorId, hasMore, isLoadingOlder, roomUuid, currentUserId, setMessages]);
-
-  useLayoutEffect(() => {
-    if (!pendingScrollRestore) {
-      return;
-    }
-
-    const container = containerRef.current;
-    if (!container) {
-      return;
-    }
-
-    const after = container.scrollHeight;
-    container.scrollTop = after - pendingScrollRestore;
-    setPendingScrollRestore(null);
-  }, [messages, pendingScrollRestore]);
 
   useEffect(() => {
     const loader = loaderRef.current;
@@ -280,58 +231,27 @@ const ChatMessageList = ({ room, currentUserId }) => {
     return () => observer.disconnect();
   }, [loadOlderMessages, hasMore]);
 
-  useEffect(() => {
-    const container = containerRef.current;
-    if (!container || messages.length === 0) {
-      prevMessagesLength.current = messages.length;
-      return;
-    }
-
-    const newLength = messages.length;
-    const appended = newLength > prevMessagesLength.current;
-
-    if (appended) {
-      const lastMessage = messages[messages.length - 1];
-      // 실패한 내 메시지가 맨 아래 남아 있을 때는 새로 보낸 것으로 보지 않음
-      const mine =
-        lastMessage.id !== prevLastMessageId.current &&
-        String(lastMessage.senderId) === String(currentUserId);
-
-      const nearBottom =
-        Math.abs(
-          container.scrollHeight - container.scrollTop - container.clientHeight
-        ) < 40;
-
-      if (mine || (nearBottom && !isUserScrolling)) {
-        setTimeout(() => {
-          container.scrollTop = container.scrollHeight;
-        }, 20);
-      }
-    }
-
-    prevMessagesLength.current = messages.length;
-    prevLastMessageId.current = messages[messages.length - 1].id;
-  }, [messages, currentUserId, isUserScrolling]);
-
   return (
     <div ref={containerRef} className="chat-messages" onScroll={handleScroll}>
-      <div ref={loaderRef} style={{ height: '1px' }}></div>
+      <div ref={contentRef}>
+        <div ref={loaderRef} style={{ height: '1px' }}></div>
 
-      {messages.map((msg) => (
-        <div
-          key={msg.id}
-          data-message-id={msg.id}
-          data-sender-id={msg.senderId}
-          className="chat-message-item"
-        >
-          <ChatMessage
-            message={msg}
-            currentUserId={currentUserId}
-            onRetry={retryMessage}
-            onDiscard={discardMessage}
-          />
-        </div>
-      ))}
+        {messages.map((msg) => (
+          <div
+            key={msg.id}
+            data-message-id={msg.id}
+            data-sender-id={msg.senderId}
+            className="chat-message-item"
+          >
+            <ChatMessage
+              message={msg}
+              currentUserId={currentUserId}
+              onRetry={retryMessage}
+              onDiscard={discardMessage}
+            />
+          </div>
+        ))}
+      </div>
     </div>
   );
 };
