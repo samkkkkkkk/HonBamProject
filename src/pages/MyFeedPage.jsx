@@ -1,29 +1,26 @@
-import React, { useEffect, useState } from 'react';
-import PostList from '@/Component/Feed/PostList';
+import { Link } from 'react-router-dom';
 import { postApi } from '@/api/post';
-import styles from './FeedPage.module.css';
+import PostList from '@/Component/Feed/PostList';
+import { usePosts } from '@/Component/Feed/usePosts';
 
 const MyFeedPage = () => {
-  const [posts, setPosts] = useState([]);
-
-  const fetchPosts = async () => {
-    try {
-      const res = await postApi.getMyFeed(0, 10);
-      setPosts(res);
-    } catch (err) {
-      console.error('내 게시물 로드 실패:', err);
-    }
-  };
-
-  useEffect(() => {
-    fetchPosts();
-  }, []);
+  const feed = usePosts(postApi.getMyFeed);
 
   return (
-    <div className={styles.container}>
-      <h2 className={styles.title}>내 게시물</h2>
-      <PostList posts={posts} setPosts={setPosts} showDelete />
-    </div>
+    <PostList
+      feed={feed}
+      empty={
+        <>
+          <p>아직 올린 글이 없습니다.</p>
+          <Link
+            className="hb-button hb-button--line hb-button--small"
+            to="/feed"
+          >
+            글쓰기
+          </Link>
+        </>
+      }
+    />
   );
 };
 

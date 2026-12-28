@@ -1,70 +1,51 @@
-// src/Component/Feed/SnsProfilePage.jsx
-import React, { useContext, useEffect, useState } from 'react';
+import { useCallback, useContext, useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import PostList from '@/Component/Feed/PostList';
-import { postApi } from '@/api/post';
-import { API_BASE_URL } from '@/config/host-config';
-import styles from './SnsProfilePage.module.css';
 import { followApi } from '@/api/follow';
-import UserContext from '@/util/UserContext';
+import { postApi } from '@/api/post';
+import Avatar from '@/Component/Feed/Avatar';
+import PostList from '@/Component/Feed/PostList';
+import { usePosts } from '@/Component/Feed/usePosts';
 import NotFoundPage from '@/pages/NotFoundPage';
-
-const resolveProfileUrl = (url) => {
-  if (!url) {
-    return null;
-  }
-  if (url.startsWith('http://') || url.startsWith('https://')) {
-    return url;
-  }
-  const normalized = url.startsWith('/') ? url.slice(1) : url;
-  return `${API_BASE_URL}/${normalized}`;
-};
+import { getErrorMessage } from '@/util/errorMessage';
+import UserContext from '@/util/UserContext';
+import styles from './SnsProfilePage.module.css';
 
 const SnsProfilePage = () => {
   const { authorId } = useParams();
-  const [profile, setProfile] = useState(null);
-  const [posts, setPosts] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [errorStatus, setErrorStatus] = useState(null);
-  const [followLoading, setFollowLoading] = useState(false);
   const { id: currentUserId } = useContext(UserContext);
+  const [profile, setProfile] = useState(null);
+  const [errorStatus, setErrorStatus] = useState(null); // 응답 코드. 응답이 없으면 0
+  const [followLoading, setFollowLoading] = useState(false);
 
-  const fetchPosts = async () => {
-    try {
-      setLoading(true);
-      setProfile(null);
-      setErrorStatus(null);
-      const [profileRes, postRes] = await Promise.all([
-        followApi.getFollowInfo(authorId),
-        postApi.getUserPosts(authorId, 0, 10),
-      ]);
-      setProfile(profileRes);
-      setPosts(postRes);
-    } catch (err) {
-      console.error('사용자 게시물 로드 실패:', err);
-      setErrorStatus(err.response?.status);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const fetchPage = useCallback(
+    (page, size) => postApi.getUserPosts(authorId, page, size),
+    [authorId]
+  );
+  const feed = usePosts(fetchPage);
 
   useEffect(() => {
-    if (!authorId) {
-      return;
-    }
-    fetchPosts();
+    let ignore = false; // 응답이 오기 전에 다른 프로필로 이동하면 무시한다
+    setProfile(null);
+    setErrorStatus(null);
+    followApi
+      .getFollowInfo(authorId)
+      .then((loaded) => {
+        if (!ignore) {
+          setProfile(loaded);
+        }
+      })
+      .catch((err) => {
+        console.error('프로필 로드 실패:', err);
+        if (!ignore) {
+          setErrorStatus(err.response?.status ?? 0);
+        }
+      });
+    return () => {
+      ignore = true;
+    };
   }, [authorId]);
 
-  if (loading) {
-    return (
-      <div className={styles.profilePage}>
-        <h2 className={styles.loadingText}>프로필 로딩 중...</h2>
-      </div>
-    );
-  }
-
-  // 프로필 없이 아래 화면을 그리면 앱 전체가 멈춘다
-  if (!profile) {
+  if (errorStatus !== null) {
     return errorStatus === 404 ? (
       <NotFoundPage
         title="사용자를 찾을 수 없습니다"
@@ -77,119 +58,76 @@ const SnsProfilePage = () => {
       />
     );
   }
+  if (!profile) {
+    return <p className={styles.loading}>불러오는 중입니다.</p>;
+  }
 
-  const postCount = profile.postCount;
-  const nickname = profile.nickname;
-  const followerCount = profile.followerCount;
-  const followingCount = profile.followingCount;
-  const isFollowing = profile.following;
-  const profileUrl = profile.profileImageUrl;
-
-  const isOwner = currentUserId && currentUserId === profile.userId;
+  const { nickname, profileImageUrl, following } = profile;
+  const isOwner = currentUserId === profile.userId;
 
   const handleFollowToggle = async () => {
-    if (!currentUserId) {
-      return;
-    }
-
-    if (!profile) {
-      return;
-    }
-
+    setFollowLoading(true);
     try {
-      setFollowLoading(true);
-
-      if (isFollowing) {
-        const { following, followerCount } = await followApi.unfollow(authorId);
-        setProfile((prev) => ({
-          ...prev,
-          following,
-          followerCount,
-        }));
-      } else {
-        const { following, followerCount } = await followApi.follow(authorId);
-        setProfile((prev) => ({
-          ...prev,
-          following,
-          followerCount,
-        }));
-      }
-    } catch (error) {
-      console.error('팔로우 토글 실패: ', error);
+      const res = following
+        ? await followApi.unfollow(authorId)
+        : await followApi.follow(authorId);
+      setProfile((prev) => ({
+        ...prev,
+        following: res.following,
+        followerCount: res.followerCount,
+      }));
+    } catch (err) {
+      console.error('팔로우 변경 실패:', err);
+      alert(getErrorMessage(err, '팔로우를 변경하지 못했습니다.'));
     } finally {
       setFollowLoading(false);
     }
   };
 
+  // 글을 지우면 위의 게시물 수도 함께 줄인다
+  const removePost = (postId) => {
+    feed.removePost(postId);
+    setProfile((prev) => ({ ...prev, postCount: prev.postCount - 1 }));
+  };
+
   return (
-    <div className={styles.profilePage}>
-      <div className={styles.profileHeader}>
-        <div className={styles.avatarWrapper}>
-          {profileUrl ? (
-            <img
-              className={styles.profileAvatar}
-              src={resolveProfileUrl(profileUrl)}
-              alt={nickname || '프로필 이미지'}
-            />
-          ) : (
-            <div className={styles.profileAvatarPlaceholder}>
-              <span className={styles.profileAvatarInitial}>
-                {nickname ? nickname[0].toUpperCase() : '?'}
-              </span>
+    <main className={styles.page}>
+      <header className={styles.profile}>
+        <Avatar url={profileImageUrl} nickname={nickname} large />
+        <div className={styles.info}>
+          <h1>{nickname}</h1>
+          <dl className={styles.stats}>
+            <div>
+              <dt>게시물</dt>
+              <dd>{profile.postCount}</dd>
             </div>
-          )}
+            <div>
+              <dt>팔로워</dt>
+              <dd>{profile.followerCount}</dd>
+            </div>
+            <div>
+              <dt>팔로잉</dt>
+              <dd>{profile.followingCount}</dd>
+            </div>
+          </dl>
         </div>
+        {currentUserId && !isOwner && (
+          <button
+            type="button"
+            className={`hb-button hb-button--small ${following ? 'hb-button--line' : ''}`}
+            onClick={handleFollowToggle}
+            disabled={followLoading}
+          >
+            {following ? '팔로우 취소' : '팔로우'}
+          </button>
+        )}
+      </header>
 
-        <div className={styles.profileMeta}>
-          {/* 상단 닉네임 라인 */}
-          <div className={styles.topRow}>
-            <span className={styles.nickname}>
-              {nickname || `user_${authorId}`}
-            </span>
-            {/* 필요하면 여기에 팔로우 버튼, 메시지 버튼 등 추가 가능 */}
-            {!isOwner && (
-              <button
-                className={`${styles.followButton} ${
-                  isFollowing ? styles.followButtonFollowing : ''
-                }`}
-                onClick={handleFollowToggle}
-                disabled={followLoading}
-              >
-                {isFollowing ? '팔로잉' : '팔로우'}
-              </button>
-            )}
-          </div>
-
-          <ul className={styles.stats}>
-            <li className={styles.statItem}>
-              <span className={styles.statNumber}>{postCount}</span>
-              <span className={styles.statLabel}>게시물</span>
-            </li>
-            <li className={styles.statItem}>
-              <span className={styles.statNumber}>{followerCount}</span>
-              <span className={styles.statLabel}>팔로워</span>
-            </li>
-            <li className={styles.statItem}>
-              <span className={styles.statNumber}>{followingCount}</span>
-              <span className={styles.statLabel}>팔로잉</span>
-            </li>
-          </ul>
-
-          {/* 자기소개 영역 (백엔드에서 bio 내려주면 연결, 지금은 기본 문구) */}
-          <div className={styles.bio}>
-            {nickname
-              ? `${nickname} 님의 프로필입니다.`
-              : '사용자 프로필 페이지입니다.'}
-          </div>
-        </div>
-      </div>
-
-      {/* 구분선 */}
-      <hr className={styles.divider} />
-
-      {/* 게시글 리스트: 타인 프로필이라 삭제 버튼 숨김 */}
-      <PostList posts={posts} setPosts={setPosts} showDelete={isOwner} />
-    </div>
+      <PostList
+        feed={{ ...feed, removePost }}
+        empty={<p>아직 올린 글이 없습니다.</p>}
+      />
+    </main>
   );
 };
 

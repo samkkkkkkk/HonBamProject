@@ -1,28 +1,33 @@
-/* FeedTabs.module.css */
 .wrapper {
-  max-width: 600px;
+  max-width: 640px;
   margin: 0 auto;
-  color: #adc4d6;
+  padding: 0 16px 64px;
 }
+
 .tabs {
   display: flex;
-  justify-content: space-around;
-  border-bottom: 1px solid #ddd;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--hb-line);
 }
+
 .tabs button {
   flex: 1;
-  padding: 10px;
+  padding: 14px 4px;
+  border: 0;
+  border-bottom: 2px solid transparent;
   background: none;
-  border: none;
-  font-size: 16px;
+  color: var(--hb-muted);
+  font-size: 15px;
+  font-weight: 500;
   cursor: pointer;
-  color: #bcd5e9;
+}
 
+.tabs button[aria-current] {
+  border-bottom-color: var(--hb-accent);
+  color: var(--hb-text);
 }
-.tabs button.active {
-  border-bottom: 2px solid #007bff;
-  font-weight: bold;
-}
-.content {
-  margin-top: 20px;
+
+.tabs button:focus-visible {
+  outline: 2px solid var(--hb-accent);
+  outline-offset: -2px;
 }

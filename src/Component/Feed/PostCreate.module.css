@@ -1,57 +1,88 @@
 .create {
-  background: #fff;
-  border: 1px solid #ddd;
-  border-radius: 16px;
-  padding: 16px;
-  margin-bottom: 20px;
+  margin-bottom: 12px;
+  padding: 20px;
+  border-radius: var(--hb-radius);
+  background: var(--hb-surface);
+}
+
+.create:focus-within {
+  box-shadow: 0 0 0 1px var(--hb-line-strong);
 }
 
 .textarea {
+  display: block;
   width: 100%;
-  border: none;
-  outline: none;
-  resize: none;
-  color: #333;
-  font-size: 1rem;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--hb-text);
+  font-size: 15px;
+  line-height: 1.6;
+  resize: vertical;
 }
 
-.preview {
+.textarea::placeholder {
+  color: var(--hb-muted);
+}
+
+.images {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-top: 8px;
+  margin-top: 12px;
+  list-style: none;
 }
 
-.preview img {
-  width: 120px;
-  height: 120px;
+.images li {
+  position: relative;
+}
+
+.images img {
+  display: block;
+  width: 96px;
+  height: 96px;
+  border-radius: var(--hb-radius);
   object-fit: cover;
-  border-radius: 10px;
+}
+
+.images button {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--hb-bg);
+  color: var(--hb-text);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.images button:focus-visible {
+  outline: 2px solid var(--hb-accent);
 }
 
 .actions {
   display: flex;
   justify-content: space-between;
-  align-items: center;
-  margin-top: 10px;
+  margin-top: 12px;
 }
 
-.uploadBtn {
-  color: #007bff;
-  font-size: 0.9rem;
+/* 파일 입력은 숨기되 키보드로 고를 수 있게 둔다 */
+.upload {
+  position: relative;
+}
+
+.upload input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
   cursor: pointer;
 }
 
-.submitBtn {
-  background: #007bff;
-  color: white;
-  border: none;
-  border-radius: 20px;
-  padding: 6px 16px;
-  cursor: pointer;
-}
-
-.submitBtn:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
+.upload:focus-within {
+  outline: 2px solid var(--hb-accent);
+  outline-offset: 2px;
 }

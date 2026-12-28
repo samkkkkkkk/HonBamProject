@@ -1,13 +1,14 @@
-import React, { useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
 import { postApi } from '@/api/post';
-import PostList from '@/Component/Feed/PostList';
+import PostCard from '@/Component/Feed/PostCard';
 import NotFoundPage from '@/pages/NotFoundPage';
 import styles from '@/pages/FeedPage.module.css';
 
 const PostDetailPage = () => {
   const { postId } = useParams();
-  const [posts, setPosts] = useState([]);
+  const navigate = useNavigate();
+  const [post, setPost] = useState(null);
   const [status, setStatus] = useState('loading'); // loading | done | notFound | failed
 
   useEffect(() => {
@@ -21,9 +22,9 @@ const PostDetailPage = () => {
     setStatus('loading');
     postApi
       .getPost(postId)
-      .then((post) => {
+      .then((loaded) => {
         if (!ignore) {
-          setPosts([post]);
+          setPost(loaded);
           setStatus('done');
         }
       })
@@ -42,7 +43,7 @@ const PostDetailPage = () => {
   }, [postId]);
 
   if (status === 'loading') {
-    return <p className={styles.loading}>로딩 중...</p>;
+    return <p className={styles.loading}>불러오는 중입니다.</p>;
   }
   if (status === 'notFound') {
     return (
@@ -62,9 +63,13 @@ const PostDetailPage = () => {
   }
 
   return (
-    <div className={styles.container}>
-      <PostList posts={posts} setPosts={setPosts} />
-    </div>
+    <main className={styles.container}>
+      <PostCard
+        post={post}
+        onUpdate={(_, changes) => setPost((prev) => ({ ...prev, ...changes }))}
+        onRemove={() => navigate('/feed?tab=my', { replace: true })}
+      />
+    </main>
   );
 };
 
