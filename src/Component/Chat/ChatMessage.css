@@ -31,6 +31,11 @@
   max-width: 75%;
 }
 
+/* 상대 메시지는 시간이 말풍선보다 길어도 왼쪽을 맞춘다 */
+.chat-message.other .bubble-container {
+  align-items: flex-start;
+}
+
 /* 말풍선 */
 .bubble {
   padding: 8px 12px;

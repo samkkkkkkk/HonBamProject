@@ -20,7 +20,7 @@ import {
 const BOTTOM_GAP = 40; // 맨 아래에서 이만큼 떨어져 있어도 맨 아래로 본다
 const READ_INTERVAL_MS = 500; // 메시지가 연달아 와도 이 간격으로 묶어서 읽음 처리한다
 
-const ChatMessageList = ({ room, currentUserId }) => {
+const ChatMessageList = ({ room, currentUserId, isDirect }) => {
   const {
     messages,
     setMessages,
@@ -247,6 +247,7 @@ const ChatMessageList = ({ room, currentUserId }) => {
             <ChatMessage
               message={msg}
               currentUserId={currentUserId}
+              isDirect={isDirect}
               onRetry={retryMessage}
               onDiscard={discardMessage}
             />
