@@ -7,6 +7,7 @@ import { API_BASE_URL } from '@/config/host-config';
 import styles from './SnsProfilePage.module.css';
 import { followApi } from '@/api/follow';
 import UserContext from '@/util/UserContext';
+import NotFoundPage from '@/pages/NotFoundPage';
 
 const resolveProfileUrl = (url) => {
   if (!url) {
@@ -24,12 +25,15 @@ const SnsProfilePage = () => {
   const [profile, setProfile] = useState(null);
   const [posts, setPosts] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [errorStatus, setErrorStatus] = useState(null);
   const [followLoading, setFollowLoading] = useState(false);
   const { id: currentUserId } = useContext(UserContext);
 
   const fetchPosts = async () => {
     try {
       setLoading(true);
+      setProfile(null);
+      setErrorStatus(null);
       const [profileRes, postRes] = await Promise.all([
         followApi.getFollowInfo(authorId),
         postApi.getUserPosts(authorId, 0, 10),
@@ -38,6 +42,7 @@ const SnsProfilePage = () => {
       setPosts(postRes);
     } catch (err) {
       console.error('사용자 게시물 로드 실패:', err);
+      setErrorStatus(err.response?.status);
     } finally {
       setLoading(false);
     }
@@ -55,6 +60,21 @@ const SnsProfilePage = () => {
       <div className={styles.profilePage}>
         <h2 className={styles.loadingText}>프로필 로딩 중...</h2>
       </div>
+    );
+  }
+
+  // 프로필 없이 아래 화면을 그리면 앱 전체가 멈춘다
+  if (!profile) {
+    return errorStatus === 404 ? (
+      <NotFoundPage
+        title="사용자를 찾을 수 없습니다"
+        message="탈퇴했거나 주소가 잘못된 사용자입니다."
+      />
+    ) : (
+      <NotFoundPage
+        title="프로필을 불러오지 못했습니다"
+        message="로그인했는지 확인하고 잠시 후 다시 시도해 주세요."
+      />
     );
   }
 

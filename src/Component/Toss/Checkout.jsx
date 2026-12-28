@@ -1,7 +1,7 @@
 import { loadTossPayments } from '@tosspayments/tosspayments-sdk';
 import { useEffect, useState } from 'react';
 import '@/Component/Toss/Checkout.css';
-import { useLocation } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 
 // TODO: clientKey는 개발자센터의 결제위젯 연동 키 > 클라이언트 키로 바꾸세요.
 // TODO: 구매자의 고유 아이디를 불러와서 customerKey로 설정하세요. 이메일・전화번호와 같이 유추가 가능한 값은 안전하지 않습니다.
@@ -11,9 +11,16 @@ const clientKey = 'test_gck_docs_Ovk5rk1EwkEbP0W43n07xlzm';
 const customerKey = generateRandomString();
 
 export function CheckoutPage() {
-  const location = useLocation();
-  const sub = location.state;
+  const { state: sub } = useLocation();
 
+  // 주소를 직접 입력하면 고른 구독권이 없다
+  if (!sub) {
+    return <Navigate to="/pay" replace />;
+  }
+  return <Checkout sub={sub} />;
+}
+
+function Checkout({ sub }) {
   console.log(sub);
 
   const [amount, setAmount] = useState({

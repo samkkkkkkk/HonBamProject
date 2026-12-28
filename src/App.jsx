@@ -21,12 +21,14 @@ import UserContext, { UserContextProvider } from '@/util/UserContext';
 import OAuth2Success from './pages/OAuth2Success';
 import OAuth2Failure from './pages/OAuth2Fail';
 import DaumSearch from './Component/Map/DaumSearch';
+import KakaoMapGuard from './Component/Map/KakaoMapGuard';
 import ChatApp from './Component/Chat/ChatApp';
 import ChatContext, { ChatProvider } from './util/ChatContext';
 import FeedPage from './pages/FeedPage';
 import PostDetailPage from './Component/Feed/PostDetailPage';
 import FeedTabs from './Component/Feed/FeedTabs';
 import SnsProfilePage from './pages/SnsProfilePage';
+import NotFoundPage from './pages/NotFoundPage';
 function ProtectedRoute({ element }) {
   const { isLoggedIn } = useContext(AuthContext);
   const { userRole, userName } = useContext(UserContext);
@@ -62,7 +64,15 @@ function App() {
             <Routes>
               <Route
                 path="/naverSearchHotPlace"
-                element={<ProtectedRoute element={<DaumSearch />} />}
+                element={
+                  <ProtectedRoute
+                    element={
+                      <KakaoMapGuard>
+                        <DaumSearch />
+                      </KakaoMapGuard>
+                    }
+                  />
+                }
               />
 
               <Route path="/mypage" element={<MyPage />} />
@@ -80,8 +90,22 @@ function App() {
 
               <Route path="/login" element={<Login />} />
               <Route path="/Join" element={<Join />} />
-              <Route path="/MapContainer" element={<MapContainer />} />
-              <Route path="/searchPlace" element={<MapTest />} />
+              <Route
+                path="/MapContainer"
+                element={
+                  <KakaoMapGuard>
+                    <MapContainer />
+                  </KakaoMapGuard>
+                }
+              />
+              <Route
+                path="/searchPlace"
+                element={
+                  <KakaoMapGuard>
+                    <MapTest />
+                  </KakaoMapGuard>
+                }
+              />
               <Route path="/ProfileEdit" element={<ProfileEdit />} />
               <Route
                 path="/oauth/redirected/HonBam"
@@ -105,7 +129,7 @@ function App() {
             /> */}
 
               {/* 테스트 용도라면 보호 안 해도 됨 */}
-              <Route path="/chat/*" element={<ChatApp />} />
+              <Route path="/chat" element={<ChatApp />} />
               <Route path="/feed" element={<FeedTabs />} />
               <Route path="/sns/posts/:postId" element={<PostDetailPage />} />
 
@@ -113,6 +137,9 @@ function App() {
                 path="/sns/profile/:authorId"
                 element={<SnsProfilePage />}
               />
+
+              {/* 등록하지 않은 주소 */}
+              <Route path="*" element={<NotFoundPage />} />
             </Routes>
           </ChatProvider>
         </UserContextProvider>
