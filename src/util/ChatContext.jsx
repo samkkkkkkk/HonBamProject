@@ -27,6 +27,7 @@ import {
   saveUnsentMessages,
   unsentKey,
 } from './chatMessages';
+import { applySummary } from './chatRooms';
 
 const SEND_TIMEOUT_MS = 10000; // 저장 확인을 기다리는 시간
 const SYNC_PAGE_SIZE = 50;
@@ -57,6 +58,9 @@ export const ChatProvider = ({ children }) => {
   const activeRoomUuid = useRef(null);
   const missedAfterId = useRef(null); // 이 id 이후로 놓친 메시지가 있을 수 있음
   const localSeq = useRef(0);
+  const pendingRoomFetches = useRef(new Set()); // 목록 조회마다, 조회하는 동안 받은 변경
+  const roomsRef = useRef(rooms);
+  roomsRef.current = rooms;
   const countRefresh = useRef({ seq: 0, timer: null, pending: false });
 
   const stompInitialized = useRef(false); // 중복 연결 방지
@@ -76,14 +80,19 @@ export const ChatProvider = ({ children }) => {
     if (!isLoggedIn) {
       return [];
     }
+    const received = [];
+    pendingRoomFetches.current.add(received);
     const res = await chatApi.roomList();
+    pendingRoomFetches.current.delete(received);
     if (!res.success) {
       console.error('[ChatContext] 방 목록 로드 실패:', res.message);
       return [];
     }
-    setRooms(res.data);
+    // 조회하는 동안 메시지를 읽었거나 새로 왔으면, 응답은 그 전 값일 수 있다
+    const loaded = received.reduce(applySummary, res.data);
+    setRooms(loaded);
     setRoomsLoaded(true);
-    return res.data;
+    return loaded;
   };
 
   useEffect(() => {
@@ -161,21 +170,31 @@ export const ChatProvider = ({ children }) => {
     const { seq } = refresh;
     refresh.timer = setTimeout(async () => {
       const roomUuid = activeRoomUuid.current;
-      const res = await chatApi.getMessagesCursor(
-        roomUuid,
-        null,
-        SYNC_PAGE_SIZE
-      );
-      if (seq !== refresh.seq) {
-        return;
+      const oldestId = messagesRef.current.find((m) => !isLocalMessage(m))?.id;
+      const counts = new Map();
+      let cursorId = null;
+      let hasMore = true;
+
+      // 이전 대화를 불러와 보고 있으면 거기까지 조회한다
+      while (hasMore) {
+        const res = await chatApi.getMessagesCursor(
+          roomUuid,
+          cursorId,
+          SYNC_PAGE_SIZE
+        );
+        if (seq !== refresh.seq) {
+          return;
+        }
+        if (!res.success || activeRoomUuid.current !== roomUuid) {
+          break;
+        }
+        res.data.forEach((m) => counts.set(Number(m.id), m.unReadUserCount));
+        cursorId = res.data.at(-1)?.id;
+        hasMore =
+          res.data.length === SYNC_PAGE_SIZE &&
+          Number(cursorId) > Number(oldestId);
       }
       refresh.pending = false;
-      if (!res.success || activeRoomUuid.current !== roomUuid) {
-        return;
-      }
-      const counts = new Map(
-        res.data.map((m) => [Number(m.id), m.unReadUserCount])
-      );
       setMessages((prev) =>
         prev.map((m) =>
           counts.has(Number(m.id))
@@ -204,17 +223,13 @@ export const ChatProvider = ({ children }) => {
 
     // 1회만 WebSocket 연결
     const handleSummary = (summary) => {
-      const { roomUuid, unReadCount } = summary;
+      pendingRoomFetches.current.forEach((received) => received.push(summary));
+      setRooms((prev) => applySummary(prev, summary));
 
-      // 같은 값이면 무시 (렌더링 차단)
-      setRooms((prev) =>
-        prev.map((r) => {
-          if (r.roomUuid === roomUuid && r.unReadCount === unReadCount) {
-            return r;
-          }
-          return r.roomUuid === roomUuid ? { ...r, unReadCount } : r;
-        })
-      );
+      // 상대방이 만들었거나 초대한 방이라 아직 목록에 없다
+      if (!roomsRef.current.some((r) => r.roomUuid === summary.roomUuid)) {
+        fetchRooms();
+      }
     };
     initializeWebSocket(userId, handleSummary, handleConnected);
 
@@ -307,18 +322,18 @@ export const ChatProvider = ({ children }) => {
 
         case 'READ_UPDATE': {
           const { previousMessageId, messageId, readerId } = event.body;
-          if (readerId === userId) {
+          const isMe = readerId === userId;
+          if (isMe) {
             setCurrentRoom((prev) =>
               prev && prev.roomUuid === room.roomUuid
                 ? { ...prev, lastReadMessageId: messageId }
                 : prev
             );
-            break;
           }
-          // 처음 읽은 사람은 화면의 안 읽은 수에 포함됐는지 알 수 없고(방금 초대된 경우 등),
+          // 다른 사람이 처음 읽었으면 화면의 안 읽은 수에 그 사람이 포함됐는지 알 수 없고(방금 초대된 경우 등),
           // 메시지를 조회하는 중이면 이 읽음이 결과에 반영됐는지 알 수 없어 다시 조회한다
           if (
-            previousMessageId === null ||
+            (previousMessageId === null && !isMe) ||
             countRefresh.current.pending ||
             !getLastServerMessage(messagesRef.current)
           ) {
@@ -326,20 +341,10 @@ export const ChatProvider = ({ children }) => {
             break;
           }
           setMessages((prev) =>
-            applyRead(prev, { previousMessageId, messageId, readerId })
-          );
-          break;
-        }
-
-        case 'ROOM_SUMMARY_UPDATE': {
-          const { roomUuid, unReadCount } = event.body;
-          // 동일값 무시 (렌더링 루프 방지)
-          setRooms((prev) =>
-            prev.map((r) => {
-              if (r.roomUuid === roomUuid && r.unReadCount === unReadCount) {
-                return r;
-              }
-              return r.roomUuid === roomUuid ? { ...r, unReadCount } : r;
+            applyRead(prev, {
+              previousMessageId: previousMessageId ?? 0,
+              messageId,
+              readerId,
             })
           );
           break;

@@ -40,7 +40,11 @@ const ChatPage = ({ room, onBack, onInvited }) => {
           초대
         </button>
       </div>
-      <ChatMessageList room={room} currentUserId={userId} />
+      <ChatMessageList
+        room={room}
+        currentUserId={userId}
+        isDirect={info.isDirect}
+      />
       <ChatInput onSend={sendChatMessage} />
 
       {inviting && (

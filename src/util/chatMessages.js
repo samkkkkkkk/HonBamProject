@@ -18,7 +18,7 @@ export const getLastReceivedMessage = (messages, userId) =>
     (m) => !isLocalMessage(m) && String(m.senderId) !== String(userId)
   );
 
-// 다른 사람이 previousMessageId 다음부터 messageId까지 읽었을 때 안 읽은 수를 하나씩 줄인다
+// 누군가 previousMessageId 다음부터 messageId까지 읽었을 때 안 읽은 수를 하나씩 줄인다
 export const applyRead = (
   messages,
   { previousMessageId, messageId, readerId }

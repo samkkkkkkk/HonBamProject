@@ -1,8 +1,16 @@
 import React from 'react';
 import './ChatMessage.css';
 
-const ChatMessage = ({ message, currentUserId, onRetry, onDiscard }) => {
+const ChatMessage = ({
+  message,
+  currentUserId,
+  isDirect,
+  onRetry,
+  onDiscard,
+}) => {
   const isMine = String(message.senderId) === String(currentUserId);
+  // 1:1 채팅에서 상대 메시지를 안 읽은 사람은 나뿐이라 보여 줄 필요가 없다
+  const showsUnread = message.unReadUserCount > 0 && (isMine || !isDirect);
 
   const formatTime = (timestamp) => {
     const date = new Date(timestamp);
@@ -110,7 +118,7 @@ const ChatMessage = ({ message, currentUserId, onRetry, onDiscard }) => {
         {message.messageType !== 'SYSTEM' && message.status !== 'failed' && (
           <div className="meta">
             <span className="time">{time}</span>
-            {isMine && message.unReadUserCount > 0 && (
+            {showsUnread && (
               <span className="unread">{message.unReadUserCount}</span>
             )}
           </div>

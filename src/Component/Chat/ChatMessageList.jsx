@@ -12,6 +12,7 @@ import apiClient from '@/config/axiosConfig';
 import { CHAT } from '@/config/host-config';
 import {
   getLastReceivedMessage,
+  getLastServerMessage,
   isLocalMessage,
   mergeServerMessages,
 } from '@/util/chatMessages';
@@ -19,7 +20,7 @@ import {
 const BOTTOM_GAP = 40; // 맨 아래에서 이만큼 떨어져 있어도 맨 아래로 본다
 const READ_INTERVAL_MS = 500; // 메시지가 연달아 와도 이 간격으로 묶어서 읽음 처리한다
 
-const ChatMessageList = ({ room, currentUserId }) => {
+const ChatMessageList = ({ room, currentUserId, isDirect }) => {
   const {
     messages,
     setMessages,
@@ -48,13 +49,13 @@ const ChatMessageList = ({ room, currentUserId }) => {
   roomRef.current = room;
   messagesRef.current = messages;
 
-  // 맨 아래를 실제로 보고 있을 때만 상대방의 마지막 메시지까지 읽음 처리한다
+  // 맨 아래를 실제로 보고 있을 때만 읽음 처리한다
   const markAsRead = useCallback(async () => {
     const { roomUuid: targetUuid, lastReadMessageId } = roomRef.current;
-    const lastReceived = getLastReceivedMessage(
-      messagesRef.current,
-      currentUserId
-    );
+    // 불러온 메시지가 모두 내 것이면, 그보다 앞에 안 읽은 메시지가 있을 수 있어 내 메시지까지 읽는다
+    const target =
+      getLastReceivedMessage(messagesRef.current, currentUserId) ??
+      getLastServerMessage(messagesRef.current);
     const isVisible =
       document.visibilityState === 'visible' &&
       containerRef.current?.clientHeight > 0; // 좁은 화면에서 방 목록을 보는 중이면 0
@@ -63,9 +64,9 @@ const ChatMessageList = ({ room, currentUserId }) => {
       isMarkingReadRef.current ||
       !isVisible ||
       !stickToBottomRef.current ||
-      !lastReceived ||
-      lastReceived.roomUuid !== targetUuid ||
-      Number(lastReceived.id) <= Number(lastReadMessageId ?? 0)
+      !target ||
+      target.roomUuid !== targetUuid ||
+      Number(target.id) <= Number(lastReadMessageId ?? 0)
     ) {
       return;
     }
@@ -74,12 +75,12 @@ const ChatMessageList = ({ room, currentUserId }) => {
     let success = false;
     try {
       await apiClient.post(`${CHAT}/rooms/read`, null, {
-        params: { roomUuid: targetUuid, messageId: lastReceived.id },
+        params: { roomUuid: targetUuid, messageId: target.id },
       });
       success = true;
       setCurrentRoom((prev) =>
         prev && prev.roomUuid === targetUuid
-          ? { ...prev, lastReadMessageId: lastReceived.id }
+          ? { ...prev, lastReadMessageId: target.id }
           : prev
       );
     } catch (err) {
@@ -246,6 +247,7 @@ const ChatMessageList = ({ room, currentUserId }) => {
             <ChatMessage
               message={msg}
               currentUserId={currentUserId}
+              isDirect={isDirect}
               onRetry={retryMessage}
               onDiscard={discardMessage}
             />
