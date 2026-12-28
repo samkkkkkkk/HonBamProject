@@ -57,6 +57,7 @@ export const ChatProvider = ({ children }) => {
   const activeRoomUuid = useRef(null);
   const missedAfterId = useRef(null); // 이 id 이후로 놓친 메시지가 있을 수 있음
   const localSeq = useRef(0);
+  const pendingRoomFetches = useRef(new Set()); // 목록 조회마다, 조회하는 동안 받은 안 읽은 수
   const countRefresh = useRef({ seq: 0, timer: null, pending: false });
 
   const stompInitialized = useRef(false); // 중복 연결 방지
@@ -76,14 +77,23 @@ export const ChatProvider = ({ children }) => {
     if (!isLoggedIn) {
       return [];
     }
+    const received = new Map();
+    pendingRoomFetches.current.add(received);
     const res = await chatApi.roomList();
+    pendingRoomFetches.current.delete(received);
     if (!res.success) {
       console.error('[ChatContext] 방 목록 로드 실패:', res.message);
       return [];
     }
-    setRooms(res.data);
+    // 조회하는 동안 메시지를 읽었거나 새로 왔으면, 응답의 안 읽은 수는 그 전 값일 수 있다
+    const loaded = res.data.map((r) =>
+      received.has(r.roomUuid)
+        ? { ...r, unReadCount: received.get(r.roomUuid) }
+        : r
+    );
+    setRooms(loaded);
     setRoomsLoaded(true);
-    return res.data;
+    return loaded;
   };
 
   useEffect(() => {
@@ -205,15 +215,11 @@ export const ChatProvider = ({ children }) => {
     // 1회만 WebSocket 연결
     const handleSummary = (summary) => {
       const { roomUuid, unReadCount } = summary;
-
-      // 같은 값이면 무시 (렌더링 차단)
+      pendingRoomFetches.current.forEach((received) =>
+        received.set(roomUuid, unReadCount)
+      );
       setRooms((prev) =>
-        prev.map((r) => {
-          if (r.roomUuid === roomUuid && r.unReadCount === unReadCount) {
-            return r;
-          }
-          return r.roomUuid === roomUuid ? { ...r, unReadCount } : r;
-        })
+        prev.map((r) => (r.roomUuid === roomUuid ? { ...r, unReadCount } : r))
       );
     };
     initializeWebSocket(userId, handleSummary, handleConnected);

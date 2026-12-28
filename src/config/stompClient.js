@@ -4,7 +4,6 @@ import apiClient from './axiosConfig';
 
 let stompClient = null;
 const roomSubscriptions = new Map(); // roomUuid -> { subs, onEventReceived }
-const lastSummaryMap = new Map(); // 최근 unReadCount 캐시
 
 /**
  * WebSocket 초기화 (앱 전체에서 1회만 실행)
@@ -40,21 +39,11 @@ export const initializeWebSocket = (userId, onSummaryUpdate, onConnected) => {
 
   client.onConnect = () => {
     console.log('[STOMP] WebSocket 연결 성공');
-    lastSummaryMap.clear(); // 끊긴 동안 값이 바뀌었을 수 있으므로 초기화
 
     // 사용자별 summary 토픽 (1회만)
     client.subscribe(`/topic/chat.summary.${userId}`, (msg) => {
       const payload = JSON.parse(msg.body);
       if (payload.type === 'ROOM_SUMMARY_UPDATE') {
-        const { roomUuid, unReadCount } = payload.body;
-
-        //  동일 값이면 무시 → 무한 루프 방지 핵심
-        const prevCount = lastSummaryMap.get(roomUuid);
-        if (prevCount === unReadCount) {
-          return;
-        }
-        lastSummaryMap.set(roomUuid, unReadCount);
-
         console.log('[STOMP] ROOM_SUMMARY_UPDATE:', payload.body);
         onSummaryUpdate?.(payload.body);
       }
@@ -149,7 +138,6 @@ export const disconnectWebSocket = () => {
     stompClient.deactivate();
     stompClient = null;
     roomSubscriptions.clear();
-    lastSummaryMap.clear(); // 캐시도 초기화
     console.log('[STOMP] WebSocket 완전 종료');
   }
 };
