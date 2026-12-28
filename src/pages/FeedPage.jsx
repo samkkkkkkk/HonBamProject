@@ -1,31 +1,32 @@
-import React, { useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { postApi } from '@/api/post';
 import PostCreate from '@/Component/Feed/PostCreate';
 import PostList from '@/Component/Feed/PostList';
-import { postApi } from '@/api/post';
-import styles from './FeedPage.module.css';
+import { usePosts } from '@/Component/Feed/usePosts';
 
 const FeedPage = () => {
-  const [posts, setPosts] = useState([]);
-
-  const fetchPosts = async () => {
-    try {
-      const res = await postApi.getFeed(0, 10);
-      setPosts(res);
-    } catch (err) {
-      console.error('피드 로드 실패:', err);
-    }
-  };
-
-  useEffect(() => {
-    fetchPosts();
-  }, []);
+  const navigate = useNavigate();
+  const feed = usePosts(postApi.getFeed);
 
   return (
-    <div className={styles.container}>
-      <h2 className={styles.title}>피드</h2>
-      <PostCreate onCreated={fetchPosts} />
-      <PostList posts={posts} setPosts={setPosts} />
-    </div>
+    <>
+      {/* 피드에는 팔로우한 사람의 글만 나오므로, 올린 글이 보이는 '내 글'로 이동한다 */}
+      <PostCreate onCreated={() => navigate('/feed?tab=my')} />
+      <PostList
+        feed={feed}
+        empty={
+          <>
+            <p>팔로우한 사람의 글이 여기에 모입니다.</p>
+            <Link
+              className="hb-button hb-button--line hb-button--small"
+              to="/feed?tab=explore"
+            >
+              탐색에서 둘러보기
+            </Link>
+          </>
+        }
+      />
+    </>
   );
 };
 

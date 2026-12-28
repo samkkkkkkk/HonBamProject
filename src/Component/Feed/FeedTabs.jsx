@@ -1,41 +1,38 @@
-import React, { useState } from 'react';
-import styles from './FeedTabs.module.css';
+import { useSearchParams } from 'react-router-dom';
 import FeedPage from '@/pages/FeedPage';
 import MyFeedPage from '@/pages/MyFeedPage';
 import ExploreFeedPage from '@/pages/ExploreFeedPage';
+import styles from './FeedTabs.module.css';
 
+const TABS = {
+  feed: { label: '피드', Page: FeedPage },
+  my: { label: '내 글', Page: MyFeedPage },
+  explore: { label: '탐색', Page: ExploreFeedPage },
+};
+
+// 새로 고치거나 프로필에 다녀와도 보던 탭이 유지되도록 주소에 적어 둔다 (/feed?tab=explore)
 const FeedTabs = () => {
-  const [tab, setTab] = useState('feed');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requested = searchParams.get('tab');
+  const tab = Object.hasOwn(TABS, requested) ? requested : 'feed';
+  const { Page } = TABS[tab];
 
   return (
-    <div className={styles.wrapper}>
-      <div className={styles.tabs}>
-        <button
-          className={tab === 'feed' ? styles.active : ''}
-          onClick={() => setTab('feed')}
-        >
-          피드
-        </button>
-        <button
-          className={tab === 'my' ? styles.active : ''}
-          onClick={() => setTab('my')}
-        >
-          내 글
-        </button>
-        <button
-          className={tab === 'explore' ? styles.active : ''}
-          onClick={() => setTab('explore')}
-        >
-          탐색
-        </button>
-      </div>
-
-      <div className={styles.content}>
-        {tab === 'feed' && <FeedPage />}
-        {tab === 'my' && <MyFeedPage />}
-        {tab === 'explore' && <ExploreFeedPage />}
-      </div>
-    </div>
+    <main className={styles.wrapper}>
+      <nav className={styles.tabs} aria-label="SNS">
+        {Object.entries(TABS).map(([key, { label }]) => (
+          <button
+            key={key}
+            type="button"
+            aria-current={key === tab ? 'page' : undefined}
+            onClick={() => setSearchParams({ tab: key })}
+          >
+            {label}
+          </button>
+        ))}
+      </nav>
+      <Page />
+    </main>
   );
 };
 

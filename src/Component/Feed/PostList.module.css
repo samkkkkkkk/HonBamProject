@@ -1,4 +1,14 @@
 .list {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  gap: 12px;
+}
+
+.message {
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  padding: 72px 16px;
+  color: var(--hb-muted);
+  font-size: 15px;
+  text-align: center;
 }
