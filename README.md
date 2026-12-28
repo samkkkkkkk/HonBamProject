@@ -36,7 +36,7 @@
 | SNS | `/feed` | 팔로잉 피드, 내 게시물, 탐색 |
 | 채팅 | `/chat` | 1:1 · 그룹 · 오픈 채팅, 사람 검색과 초대, 파일 전송, 읽음 표시 |
 | 레시피 | `/recipe` | 칵테일 레시피 조회 · 검색 (프리미엄 회원) |
-| 맛집 검색 | `/searchPlace` | 카카오 지도로 장소 검색 |
+| 맛집 검색 | `/searchPlace` | 카카오 지도로 음식점 검색, 내 위치에서 가까운 곳부터 표시 |
 | 구독 | `/Pay` | 프리미엄 구독 상품, Toss Payments 결제 |
 
 전체 경로는 [`src/App.jsx`](src/App.jsx)에서 볼 수 있습니다. WebSocket 연결과 티켓 인증은 [`src/config/stompClient.js`](src/config/stompClient.js)에 있습니다.

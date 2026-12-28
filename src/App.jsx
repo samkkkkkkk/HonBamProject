@@ -16,7 +16,6 @@ import { FailPage } from '@/Component/Toss/Fail';
 import Login from '@/Component/User/Login';
 import Join from '@/Component/User/Join';
 import ProfileEdit from '@/Component/User/ProfileEdit';
-import MapTest from '@/Component/SearchPlace/MapTest';
 import UserContext, { UserContextProvider } from '@/util/UserContext';
 import OAuth2Success from './pages/OAuth2Success';
 import OAuth2Failure from './pages/OAuth2Fail';
@@ -28,6 +27,7 @@ import PostDetailPage from './Component/Feed/PostDetailPage';
 import FeedTabs from './Component/Feed/FeedTabs';
 import SnsProfilePage from './pages/SnsProfilePage';
 import NotFoundPage from './pages/NotFoundPage';
+import PlaceSearchPage from './pages/PlaceSearchPage';
 function ProtectedRoute({ element }) {
   const { isLoggedIn } = useContext(AuthContext);
   const { userRole, userName } = useContext(UserContext);
@@ -88,7 +88,7 @@ function App() {
                 path="/searchPlace"
                 element={
                   <KakaoMapGuard>
-                    <MapTest />
+                    <PlaceSearchPage />
                   </KakaoMapGuard>
                 }
               />
