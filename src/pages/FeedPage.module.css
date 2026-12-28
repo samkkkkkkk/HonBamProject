@@ -10,6 +10,12 @@
   margin-bottom: 15px;
 }
 
+.loading {
+  margin-top: 80px;
+  color: var(--hb-muted);
+  text-align: center;
+}
+
 .exploreHeader {
   display: flex;
   justify-content: space-between;

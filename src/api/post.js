@@ -26,6 +26,10 @@ export const postApi = {
     });
     return res.data;
   },
+  getPost: async (postId) => {
+    const res = await apiClient.get(`/api/sns/feed/${postId}`);
+    return res.data;
+  },
   createPost: async (payload) => {
     const res = await apiClient.post('/api/sns/feed', payload);
     return res.data;
