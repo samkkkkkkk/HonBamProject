@@ -1,9 +1,33 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { postApi } from '@/api/post';
+import Comments from '@/Component/Feed/Comments';
 import PostCard from '@/Component/Feed/PostCard';
+import { useComments } from '@/Component/Feed/useComments';
 import NotFoundPage from '@/pages/NotFoundPage';
 import styles from '@/pages/FeedPage.module.css';
+
+const PostWithComments = ({ post, onUpdate, onRemove }) => {
+  const comments = useComments(post.postId);
+  const commentCount =
+    comments.status === 'done' ? comments.total : post.commentCount;
+
+  // 피드를 내려 보다가 들어와도 글부터 보이게 한다
+  useEffect(() => {
+    window.scrollTo(0, 0); // 최신 크롬은 Promise를 돌려주므로 반환하지 않는다
+  }, []);
+
+  return (
+    <main className={styles.container}>
+      <PostCard
+        post={{ ...post, commentCount }}
+        onUpdate={onUpdate}
+        onRemove={onRemove}
+      />
+      <Comments feed={comments} />
+    </main>
+  );
+};
 
 const PostDetailPage = () => {
   const { postId } = useParams();
@@ -63,13 +87,11 @@ const PostDetailPage = () => {
   }
 
   return (
-    <main className={styles.container}>
-      <PostCard
-        post={post}
-        onUpdate={(_, changes) => setPost((prev) => ({ ...prev, ...changes }))}
-        onRemove={() => navigate('/feed?tab=my', { replace: true })}
-      />
-    </main>
+    <PostWithComments
+      post={post}
+      onUpdate={(_, changes) => setPost((prev) => ({ ...prev, ...changes }))}
+      onRemove={() => navigate('/feed?tab=my', { replace: true })}
+    />
   );
 };
 
