@@ -27,29 +27,36 @@ import FeedTabs from './Component/Feed/FeedTabs';
 import SnsProfilePage from './pages/SnsProfilePage';
 import NotFoundPage from './pages/NotFoundPage';
 import PlaceSearchPage from './pages/PlaceSearchPage';
+
+// 프리미엄 회원만 볼 수 있는 화면
 function ProtectedRoute({ element }) {
-  const { isLoggedIn } = useContext(AuthContext);
-  const { userRole, userName } = useContext(UserContext);
+  const { isLoggedIn, isLoading } = useContext(AuthContext);
+  const { id, userRole } = useContext(UserContext);
+  const isDenied = isLoggedIn && Boolean(id) && userRole !== 'PREMIUM';
 
   useEffect(() => {
-    // 유저가 로그인하고 프리미엄 구독 상태인지 확인
-    if (isLoggedIn && userName && userRole !== 'PREMIUM') {
+    if (isDenied) {
       window.alert('프리미엄 회원만 이용 가능합니다!');
     }
-  }, [isLoggedIn, userName]);
+  }, [isDenied]);
 
+  // 새로고침하면 로그인 여부와 회원 등급을 서버에서 다시 받는다. 받기 전에 판단하면 엉뚱한 화면으로 보낸다
+  if (isLoading) {
+    return null;
+  }
   if (!isLoggedIn) {
-    return <Navigate to="/login" />;
+    return <Navigate to="/login" replace />;
   }
-
-  // 유저가 로그인하고 프리미엄 구독 상태인지 확인
-  if (isLoggedIn && userName && userRole === 'PREMIUM') {
-    return element;
-  } else {
-    // 프리미엄 구독이 없거나 로그인하지 않은 경우 로그인 페이지로 리다이렉트
-    return <Navigate to="/Pay" />;
+  if (!id) {
+    return (
+      <p className="route-loading" role="status">
+        불러오는 중입니다.
+      </p>
+    );
   }
+  return isDenied ? <Navigate to="/Pay" replace /> : element;
 }
+
 function App() {
   return (
     <>
