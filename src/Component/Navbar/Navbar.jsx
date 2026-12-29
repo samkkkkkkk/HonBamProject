@@ -196,13 +196,11 @@ export const Navbar = () => {
             <Link to="/login">로그인</Link>
           )}
         </li>
-        <li>
-          {isLoggedIn ? (
-            <Link to="/MyPage">마이페이지</Link>
-          ) : (
+        {!isLoggedIn && (
+          <li>
             <Link to="/Join">회원가입</Link>
-          )}
-        </li>
+          </li>
+        )}
       </ul>
       <li className="menu">
         <a
