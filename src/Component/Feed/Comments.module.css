@@ -1,0 +1,141 @@
+.section {
+  display: grid;
+  gap: 20px;
+  margin-top: 12px;
+  padding: 20px;
+  border-radius: var(--hb-radius);
+  background: var(--hb-surface);
+  color: var(--hb-text);
+}
+
+.title {
+  font-size: 16px;
+}
+
+.list {
+  display: grid;
+  gap: 20px;
+  list-style: none;
+}
+
+.comment {
+  display: flex;
+  gap: 10px;
+}
+
+.body {
+  flex: 1;
+  min-width: 0;
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+}
+
+.author {
+  border-radius: var(--hb-radius);
+  color: var(--hb-text);
+  font-size: 14px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.author:hover {
+  text-decoration: underline;
+}
+
+.date {
+  color: var(--hb-muted);
+  font-size: 12px;
+}
+
+.content {
+  margin-top: 4px;
+  font-size: 15px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  gap: 14px;
+}
+
+.actions button {
+  height: 36px;
+  border: 0;
+  border-radius: var(--hb-radius);
+  background: none;
+  color: var(--hb-muted);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.actions button:hover {
+  color: var(--hb-accent);
+}
+
+.author:focus-visible,
+.actions button:focus-visible {
+  outline: 2px solid var(--hb-accent);
+  outline-offset: 2px;
+}
+
+.replies {
+  display: grid;
+  gap: 16px;
+  margin: 12px 0 0 20px;
+  padding-left: 16px;
+  border-left: 1px solid var(--hb-line);
+}
+
+.form {
+  display: grid;
+  gap: 10px;
+}
+
+.body .form {
+  margin-top: 8px;
+}
+
+.form textarea {
+  display: block;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--hb-line-strong);
+  border-radius: var(--hb-radius);
+  background: var(--hb-bg);
+  color: var(--hb-text);
+  font-size: 15px;
+  line-height: 1.6;
+  resize: vertical;
+}
+
+.form textarea::placeholder {
+  color: var(--hb-muted);
+}
+
+.form textarea:focus-visible {
+  border-color: var(--hb-accent);
+  outline: 0;
+}
+
+.formActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.message {
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  padding: 16px 0;
+  color: var(--hb-muted);
+  font-size: 14px;
+  text-align: center;
+}

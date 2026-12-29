@@ -6,13 +6,8 @@ import { postApi } from '@/api/post';
 import { getErrorMessage } from '@/util/errorMessage';
 import UserContext from '@/util/UserContext';
 import Avatar from './Avatar';
+import { formatDate } from './formatDate';
 import styles from './PostCard.module.css';
-
-const formatDate = (value) =>
-  new Date(value).toLocaleString('ko-KR', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  });
 
 /**
  * @param {(postId: number, changes: object) => void} onUpdate 좋아요가 바뀌었을 때
@@ -103,9 +98,13 @@ const PostCard = ({ post, onUpdate, onRemove }) => {
         >
           {liked ? <FaHeart /> : <FaRegHeart />} {likeCount}
         </button>
-        <span className={styles.comments} aria-label={`댓글 ${commentCount}개`}>
+        <Link
+          className={styles.comments}
+          to={`/sns/posts/${postId}`}
+          aria-label={`댓글 ${commentCount}개 보기`}
+        >
           <FaCommentDots /> {commentCount}
-        </span>
+        </Link>
         {userId && userId === authorId && (
           <button
             type="button"
