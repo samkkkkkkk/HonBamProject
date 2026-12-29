@@ -10,7 +10,23 @@ const apiClient = axios.create({
   },
 });
 
-let isRefreshing = false;
+let refreshing = null; // 진행 중인 토큰 재발급
+
+const requestRefresh = () => apiClient.post(`${AUTH}/refresh`);
+
+/**
+ * 토큰 재발급. Refresh Token은 한 번만 쓸 수 있으므로 동시에 요청하지 않는다.
+ * 같은 탭에서는 진행 중인 재발급을 함께 기다리고, 다른 탭과는 차례로 요청한다.
+ */
+const refreshSession = () => {
+  refreshing ??= (
+    navigator.locks?.request('honbam-token-refresh', requestRefresh) ??
+    requestRefresh()
+  ).finally(() => {
+    refreshing = null;
+  });
+  return refreshing;
+};
 
 // 요청 인터셉터
 apiClient.interceptors.request.use(
@@ -33,10 +49,6 @@ apiClient.interceptors.response.use(
   async (error) => {
     const originalRequest = error.config;
 
-    if (originalRequest?.skipAuthRefresh) {
-      return Promise.reject(error);
-    }
-
     console.error(
       `[API Response Error] ${error.response?.status} ${originalRequest.url}`
     );
@@ -51,17 +63,9 @@ apiClient.interceptors.response.use(
     if (error.response?.status === 401 && !originalRequest._retry) {
       originalRequest._retry = true;
 
-      // 이미 refresh 중인 경우 대기
-      if (isRefreshing) {
-        await new Promise((resolve) => setTimeout(resolve, 500));
-        return apiClient(originalRequest);
-      }
-
-      isRefreshing = true;
-
       try {
         // refresh token으로 토큰 갱신 시도
-        await apiClient.post(`${AUTH}/refresh`);
+        await refreshSession();
         console.log('[Token Refresh] 토큰이 갱싱되었습니다.');
 
         // 원래 요청 재시도
@@ -73,8 +77,6 @@ apiClient.interceptors.response.use(
         window.dispatchEvent(new CustomEvent('auth:logout'));
 
         return Promise.reject(refreshError);
-      } finally {
-        isRefreshing = false;
       }
     }
 
