@@ -100,21 +100,6 @@ const Login = () => {
       </form>
       <div className="auth-social">
         <a
-          className="auth-social__naver"
-          href={`${API_BASE_URL}/oauth2/authorization/naver`}
-        >
-          <svg
-            width="16"
-            height="16"
-            viewBox="0 0 16 16"
-            fill="currentColor"
-            aria-hidden="true"
-          >
-            <path d="M10.8 8.6 5 0H0v16h5.2V7.4L11 16h5V0h-5.2z" />
-          </svg>
-          네이버로 로그인
-        </a>
-        <a
           className="auth-social__kakao"
           href={`${API_BASE_URL}/oauth2/authorization/kakao`}
         >
