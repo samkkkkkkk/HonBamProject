@@ -113,6 +113,12 @@
       border-color: var(--hb-danger);
     }
 
+    &:read-only {
+      border-color: var(--hb-line);
+      background: none;
+      color: var(--hb-muted);
+    }
+
     &:focus {
       border-color: transparent;
       outline: 2px solid var(--hb-accent);
