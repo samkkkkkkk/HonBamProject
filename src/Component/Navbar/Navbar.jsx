@@ -171,7 +171,8 @@ export const Navbar = () => {
               <img
                 src={
                   profileUrl ||
-                  new URL('../../assets/2-1.png', import.meta.url).href
+                  new URL('../../assets/default-profile.webp', import.meta.url)
+                    .href
                 }
                 alt="프사프사"
                 style={{

@@ -1,8 +1,7 @@
 import {} from '@mui/material';
 import React, { useEffect, useState } from 'react';
 
-import main1 from '@/assets/komarov-egor-yp20k9i_mZ4-unsplash.jpg';
-import main2 from '@/assets/michele-blackwell-rAyCBQTH7ws-unsplash.jpg';
+import main2 from '@/assets/main-place.webp';
 import '@/Component/mainpage/Main.scss';
 import { ArrowForwardIos } from '@mui/icons-material';
 import MainDialog from '@/Component/mainpage/MainDialog';

@@ -50,23 +50,10 @@
   margin-top: 14px;
 }
 
-.images img {
-  display: block;
-  width: 100%;
-  max-height: 520px;
-  border-radius: var(--hb-radius);
-  background: var(--hb-surface-2);
-  object-fit: cover;
-}
-
 .grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 6px;
-}
-
-.grid img {
-  aspect-ratio: 1;
 }
 
 .footer {

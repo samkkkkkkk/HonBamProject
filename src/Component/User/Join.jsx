@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { API_BASE_URL, USER } from '@/config/host-config';
 import { uploadApi } from '@/api/upload';
 import { getUploadErrorMessage } from '@/util/s3Uploader';
+import { shrinkImage } from '@/util/shrinkImage';
 import AuthLayout from './AuthLayout';
 import AuthField from './AuthField';
 import {
@@ -161,7 +162,8 @@ const Join = () => {
     setError('photo', '');
   };
 
-  const uploadPhoto = async ({ file }) => {
+  const uploadPhoto = async (photo) => {
+    const file = await shrinkImage(photo.file, 512);
     const { uploadUrl, fileKey } = await uploadApi.getProfilePresigned({
       fileName: file.name,
       contentType: file.type,

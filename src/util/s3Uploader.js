@@ -1,4 +1,5 @@
 import apiClient from '@/config/axiosConfig';
+import { shrinkImage } from '@/util/shrinkImage';
 
 /** 서버가 알려준 거절 사유(크기 초과 등)가 있으면 그대로 보여준다. */
 export function getUploadErrorMessage(error) {
@@ -20,10 +21,14 @@ export async function getPresignedUrls(files, mediaPurpose) {
 }
 
 export async function uploadToS3(filesOrFile, mediaPurpose) {
-  const files = Array.isArray(filesOrFile) ? filesOrFile : [filesOrFile];
-
   if (!mediaPurpose) {
     throw new Error('mediaPurpose가 필요합니다.');
+  }
+
+  // 큰 사진을 한꺼번에 펼치면 메모리를 많이 쓰므로 한 장씩 줄인다
+  const files = [];
+  for (const file of [filesOrFile].flat()) {
+    files.push(await shrinkImage(file));
   }
 
   const presignedList = await getPresignedUrls(files, mediaPurpose);

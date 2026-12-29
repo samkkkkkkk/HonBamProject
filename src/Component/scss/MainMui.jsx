@@ -1,7 +1,7 @@
 // styles.js
 import { makeStyles } from '@mui/styles';
-import main1 from '@/assets/komarov-egor-yp20k9i_mZ4-unsplash.jpg';
-import recipe from '@/assets/ambitious-studio-rick-barrett-QjUY7auDzUQ-unsplash.jpg';
+import main1 from '@/assets/main-hero.webp';
+import recipe from '@/assets/main-recipe.webp';
 
 export const useStyles = makeStyles({
   /** 전체 뷰포트 — 가로·세로 단위를 올바르게 수정 */

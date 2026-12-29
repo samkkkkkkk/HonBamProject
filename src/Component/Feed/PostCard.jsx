@@ -6,6 +6,7 @@ import { postApi } from '@/api/post';
 import { getErrorMessage } from '@/util/errorMessage';
 import UserContext from '@/util/UserContext';
 import Avatar from './Avatar';
+import Photo from './Photo';
 import { formatDate } from './formatDate';
 import styles from './PostCard.module.css';
 
@@ -77,11 +78,10 @@ const PostCard = ({ post, onUpdate, onRemove }) => {
           className={`${styles.images} ${medias.length > 1 ? styles.grid : ''}`}
         >
           {medias.map((media, i) => (
-            <img
+            <Photo
               key={media.mediaId}
               src={media.url}
               alt={`${authorNickname} 님이 올린 사진 ${i + 1}`}
-              loading="lazy"
             />
           ))}
         </div>
