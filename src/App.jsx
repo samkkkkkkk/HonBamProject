@@ -1,7 +1,6 @@
 import { useContext, useEffect } from 'react';
 import '@/App.css';
 import AuthContext, { AuthContextProvider } from '@/util/AuthContext';
-import { MyPage } from '@/Component/User/MyPage';
 import { Route, Routes, Navigate } from 'react-router-dom';
 import KakaoLoginHandler from '@/Component/User/KakaoLoginHandler';
 import SearchPage from '@/Component/SearchPage/SearchPage';
@@ -61,7 +60,6 @@ function App() {
               <Navbar />
             </div>
             <Routes>
-              <Route path="/mypage" element={<MyPage />} />
               <Route path="/Pay" element={<PayPage />} />
               <Route path="/checkout" element={<CheckoutPage />} />
               <Route path="/success" element={<SuccessPage />} />
