@@ -5,7 +5,6 @@ export const authApi = {
   login: async (email, password) => {
     try {
       const response = await apiClient.post(`${AUTH}/login`, {
-        skipAuthRefresh: true,
         email,
         password,
       });
@@ -21,7 +20,7 @@ export const authApi = {
 
   logout: async () => {
     try {
-      await apiClient.post(`${AUTH}/logout`, { skipAuthRefresh: true });
+      await apiClient.post(`${AUTH}/logout`);
       return { success: true };
     } catch (error) {
       console.error('Logout error:', error);
@@ -30,9 +29,7 @@ export const authApi = {
   },
 
   verifyAuth: async () => {
-    const res = await apiClient.get(`${AUTH}/verify`, {
-      skipAuthRefresh: true,
-    });
+    const res = await apiClient.get(`${AUTH}/verify`);
     return res.data;
   },
 
