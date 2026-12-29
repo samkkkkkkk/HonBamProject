@@ -63,7 +63,7 @@ const TodayShotModal = ({ open, onClose, shot }) => {
     navigate(`/sns/profile/${post.authorId}`);
   };
 
-  const images = post?.imageUrls || [];
+  const images = post?.medias ?? [];
   const hasMultipleImages = images.length > 1;
 
   const rankLabel =
@@ -115,13 +115,14 @@ const TodayShotModal = ({ open, onClose, shot }) => {
               navigation={hasMultipleImages}
               pagination={hasMultipleImages ? { clickable: true } : false}
             >
-              {(post.imageUrls || []).map((url, idx) => (
-                <SwiperSlide key={idx}>
+              {images.map((media) => (
+                <SwiperSlide key={media.mediaId}>
                   <img
-                    src={url}
+                    src={media.url}
                     alt={post.content}
                     style={{
                       width: '100%',
+                      aspectRatio: '1', // 불러오는 동안 자리를 비워 둔다
                       maxHeight: 400,
                       objectFit: 'cover',
                       borderRadius: 12,
