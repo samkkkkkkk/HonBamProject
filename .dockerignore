@@ -1,0 +1,8 @@
+node_modules
+dist
+.git
+.vscode
+.DS_Store
+# 로컬 설정이 배포용 빌드에 섞이지 않게 한다
+.env
+.env.*
