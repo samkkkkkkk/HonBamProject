@@ -4,9 +4,9 @@ import { Link, useNavigate } from 'react-router-dom';
 import { API_BASE_URL, USER } from '@/config/host-config';
 import { uploadApi } from '@/api/upload';
 import { getUploadErrorMessage } from '@/util/s3Uploader';
-import { shrinkImage } from '@/util/shrinkImage';
 import AuthLayout from './AuthLayout';
 import AuthField from './AuthField';
+import PhotoField from './PhotoField';
 import {
   PASSWORD_RULES,
   formatPhone,
@@ -46,7 +46,6 @@ const Join = () => {
 
   const inputs = useRef({});
   const headingRef = useRef(null);
-  const fileRef = useRef(null);
   const focusAfterStep = useRef(null);
   const duplicateChecks = useRef({}); // 같은 값을 두 번 물어보지 않도록 결과를 보관
 
@@ -144,12 +143,7 @@ const Join = () => {
     }
   };
 
-  const photoHandler = (e) => {
-    const file = e.target.files[0];
-    e.target.value = ''; // 같은 파일을 다시 고를 수 있게 비운다
-    if (!file) {
-      return;
-    }
+  const selectPhoto = (file) => {
     const message = validatePhoto(file);
     setError('photo', message);
     if (!message) {
@@ -160,22 +154,6 @@ const Join = () => {
   const removePhoto = () => {
     setPhoto(null);
     setError('photo', '');
-  };
-
-  const uploadPhoto = async (photo) => {
-    const file = await shrinkImage(photo.file, 512);
-    const { uploadUrl, fileKey } = await uploadApi.getProfilePresigned({
-      fileName: file.name,
-      contentType: file.type,
-      fileSize: file.size,
-    });
-    try {
-      await uploadApi.putToS3({ uploadUrl, file });
-    } catch (error) {
-      // S3의 XML 응답이 화면에 나오지 않도록 원인만 남긴다
-      throw new Error('프로필 사진 S3 업로드 실패', { cause: error });
-    }
-    return fileKey;
   };
 
   const showSignupError = (error) => {
@@ -211,7 +189,7 @@ const Join = () => {
     let profileImageKey = null;
     if (photo) {
       try {
-        profileImageKey = await uploadPhoto(photo);
+        profileImageKey = await uploadApi.uploadProfilePhoto(photo.file);
       } catch (error) {
         console.error('프로필 사진 업로드 실패:', error);
         setError('photo', getUploadErrorMessage(error));
@@ -338,52 +316,12 @@ const Join = () => {
 
         {step === 1 && (
           <>
-            <div className="auth-photo">
-              <div className="auth-photo__preview">
-                {photo ? (
-                  <img src={photo.previewUrl} alt="선택한 프로필 사진" />
-                ) : (
-                  <span aria-hidden="true">사진</span>
-                )}
-              </div>
-              <div className="auth-photo__info">
-                <div className="auth-photo__buttons">
-                  <button
-                    type="button"
-                    className="hb-button hb-button--line hb-button--small"
-                    onClick={() => fileRef.current.click()}
-                  >
-                    {photo ? '사진 바꾸기' : '사진 선택'}
-                  </button>
-                  {photo && (
-                    <button
-                      type="button"
-                      className="hb-button hb-button--line hb-button--small"
-                      onClick={removePhoto}
-                    >
-                      삭제
-                    </button>
-                  )}
-                </div>
-                {errors.photo ? (
-                  <p className="auth-error" role="alert">
-                    {errors.photo}
-                  </p>
-                ) : (
-                  <p className="auth-field__hint">
-                    선택 사항입니다. jpg, png, gif 5MB까지
-                  </p>
-                )}
-              </div>
-              <input
-                ref={fileRef}
-                type="file"
-                accept="image/jpeg,image/png,image/gif"
-                aria-label="프로필 사진"
-                hidden
-                onChange={photoHandler}
-              />
-            </div>
+            <PhotoField
+              previewUrl={photo?.previewUrl}
+              error={errors.photo}
+              onSelect={selectPhoto}
+              onRemove={removePhoto}
+            />
             <AuthField
               {...fieldProps('nickname')}
               label="닉네임"

@@ -19,6 +19,16 @@ const UserContext = createContext({
   fetchProfileImage: () => {},
 });
 
+const toUserInfo = (data) => ({
+  id: data?.id || '',
+  userName: data?.userName || '',
+  address: data?.address || '',
+  phoneNumber: data?.phoneNumber || '',
+  nickname: data?.nickname || '',
+  userRole: data?.userRole || '',
+  email: data?.email || '',
+});
+
 export const UserContextProvider = ({ children }) => {
   const [userInfo, setUserInfo] = useState({
     id: '',
@@ -42,16 +52,7 @@ export const UserContextProvider = ({ children }) => {
       const result = await userAPI.getUserInfo();
 
       if (result.success) {
-        const d = result.data || {};
-        setUserInfo({
-          id: d.id || '',
-          userName: d.userName || '',
-          address: d.address || '',
-          phoneNumber: d.phoneNumber || '',
-          nickname: d.nickname || '',
-          userRole: d.userRole || '',
-          email: d.email || '',
-        });
+        setUserInfo(toUserInfo(result.data));
       } else {
         setError(result.message || '사용자 정보 요청 실패');
         if (result.status === 401) {
@@ -104,29 +105,16 @@ export const UserContextProvider = ({ children }) => {
     }
   };
 
-  // 사용자 정보 업데이트
-
-  const updateUserInfo = async (userData) => {
-    setLoading(true);
-    setError(null);
-    try {
-      const result = await userAPI.updateUserInfo(userData);
-      if (result.success) {
-        setUserInfo((prev) => ({ ...prev, ...userData }));
-        return { success: true };
+  // 회원 정보 수정. 바꿀 항목만 받고, 저장되면 메뉴 등 다른 화면에도 바로 반영한다.
+  const updateUserInfo = async (changes) => {
+    const result = await userAPI.updateUserInfo(changes);
+    if (result.success) {
+      if (changes.profileImageKey || changes.removeProfileImage) {
+        await fetchProfileImage();
       }
-      setError(result.message || '사용자 정보 업데이트 실패');
-      return { success: false, message: result.message };
-    } catch (e) {
-      console.error('Update user info failed:', e);
-      setError('사용자 정보 업데이트에 실패했습니다.');
-      return {
-        success: false,
-        message: '사용자 정보 업데이트에 실패했습니다.',
-      };
-    } finally {
-      setLoading(false);
+      setUserInfo(toUserInfo(result.data));
     }
+    return result;
   };
 
   const clearUserInfo = () => {

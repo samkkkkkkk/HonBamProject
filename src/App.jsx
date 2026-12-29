@@ -65,11 +65,6 @@ function App() {
               <Route path="/success" element={<SuccessPage />} />
               <Route path="/fail" element={<FailPage />} />
 
-              {/* <Route
-            path='/Modify'
-            element={<ProtectedRoute element={<Modify />} />}
-          /> */}
-
               <Route path="/modify" element={<ProfileEdit />} />
 
               <Route path="/login" element={<Login />} />
